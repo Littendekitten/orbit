@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Orbit</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -80,7 +80,6 @@
 
     .brand { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 
-    /* ── Orbit SVG logo ── */
     .orbit-logo     { width: 80px; height: 80px; filter: drop-shadow(0 0 22px var(--accent-glow)); }
     .orbit-logo-sm  { width: 30px; height: 30px; }
     .orbit-planet   { transform-origin: 40px 40px; animation: spin 3.6s linear infinite; }
@@ -110,6 +109,27 @@
     /* ─── APP LAYOUT ─────────────────────────────────────── */
     #appScreen { flex-direction: row; }
 
+    /* ─── SIDEBAR BACKDROP (mobile overlay) ──────────────── */
+    #sidebarBackdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.58);
+      backdrop-filter: blur(3px);
+      z-index: 199;
+      cursor: pointer;
+    }
+    #sidebarBackdrop.visible { display: block; }
+
+    /* ─── SIDEBAR WRAPPER (desktop collapse control) ─────── */
+    #sidebarWrap {
+      width: var(--sidebar-w);
+      flex-shrink: 0;
+      height: 100%;
+      overflow: hidden;
+      transition: width 0.28s var(--ease);
+    }
+    #sidebarWrap.collapsed { width: 0; }
+
     /* ─── SIDEBAR ────────────────────────────────────────── */
     #sidebar {
       width: var(--sidebar-w); flex-shrink: 0; height: 100%;
@@ -126,6 +146,15 @@
       background: linear-gradient(130deg, #e8e8f8 30%, var(--accent-lt));
       -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
     }
+
+    /* Sidebar collapse button (inside sidebar header) */
+    #sidebarCollapseBtn {
+      margin-left: auto; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      width: 28px; height: 28px; border-radius: 7px;
+      color: var(--text-muted); transition: all 0.14s var(--ease);
+    }
+    #sidebarCollapseBtn:hover { background: var(--hover); color: var(--text); }
 
     .sb-actions { padding: 10px; }
 
@@ -208,11 +237,21 @@
     }
 
     #chatHeader {
-      height: var(--header-h); padding: 0 22px;
-      display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+      height: var(--header-h); padding: 0 18px;
+      display: flex; align-items: center; gap: 8px; flex-shrink: 0;
       border-bottom: 1px solid var(--border);
       background: rgba(8,8,18,0.6); backdrop-filter: blur(14px);
     }
+
+    /* Sidebar toggle button in chat header */
+    #sidebarToggleBtn {
+      display: flex; align-items: center; justify-content: center;
+      width: 32px; height: 32px; border-radius: 8px;
+      color: var(--text-muted); flex-shrink: 0;
+      transition: all 0.14s var(--ease);
+    }
+    #sidebarToggleBtn:hover { background: var(--hover); color: var(--text); }
+
     #currentChatName { font-size: 14.5px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #editTitleBtn {
       display: flex; align-items: center; justify-content: center;
@@ -289,7 +328,11 @@
     @keyframes bounce { 0%,80%,100% { transform: translateY(0); opacity: 0.38; } 40% { transform: translateY(-7px); opacity: 1; } }
 
     /* ─── INPUT BAR ──────────────────────────────────────── */
-    #inputArea { padding: 14px 22px 18px; flex-shrink: 0; }
+    #inputArea {
+      padding: 14px 22px 18px;
+      padding-bottom: max(18px, env(safe-area-inset-bottom, 18px));
+      flex-shrink: 0;
+    }
     .input-wrap {
       max-width: 740px; margin: 0 auto;
       display: flex; align-items: flex-end; gap: 10px;
@@ -360,10 +403,56 @@
     #toast.show { transform: none; opacity: 1; }
     #toast.err  { border-color: var(--danger); color: var(--danger); }
 
-    /* ─── RESPONSIVE ─────────────────────────────────────── */
-    @media (max-width: 580px) {
-      :root { --sidebar-w: 230px; }
-      .login-card { padding: 40px 28px; }
+    /* ─── MOBILE ─────────────────────────────────────────── */
+    @media (max-width: 640px) {
+      :root { --sidebar-w: 280px; }
+
+      /* Sidebar wrapper takes zero layout space on mobile */
+      #sidebarWrap {
+        width: 0 !important;
+        overflow: hidden !important;
+        transition: none !important;
+        flex-shrink: 0;
+      }
+
+      /* Sidebar slides in as a fixed drawer */
+      #sidebar {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        bottom: 0 !important;
+        height: 100% !important;
+        width: min(82vw, 285px) !important;
+        transform: translateX(-110%) !important;
+        transition: transform 0.28s var(--ease) !important;
+        z-index: 200 !important;
+        box-shadow: none;
+      }
+      #sidebar.is-open {
+        transform: translateX(0) !important;
+        box-shadow: 12px 0 48px rgba(0, 0, 0, 0.55) !important;
+      }
+
+      /* Chat header */
+      #chatHeader { padding: 0 12px; gap: 6px; }
+      #currentChatName { font-size: 13.5px; }
+
+      /* Messages */
+      #msgInner { padding: 0 14px; }
+      .msg-bubble { max-width: 90%; font-size: 13.5px; }
+      .msg.assistant .msg-bubble { font-size: 12.5px; }
+
+      /* Input — prevent iOS auto-zoom (needs font-size ≥ 16px) */
+      #inputArea { padding: 10px 12px; padding-bottom: max(12px, env(safe-area-inset-bottom, 12px)); }
+      #msgInput { font-size: 16px !important; }
+      .input-wrap { padding: 9px 10px; border-radius: 12px; }
+
+      /* Login */
+      .login-card { padding: 36px 24px; gap: 22px; }
+      .brand h1 { font-size: 32px; }
+
+      /* Toast */
+      #toast { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 12px)); }
     }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
@@ -393,11 +482,8 @@
             <stop offset="100%" stop-color="#3ed6c0"/>
           </linearGradient>
         </defs>
-        <!-- orbit ring -->
         <circle cx="40" cy="40" r="28" stroke="url(#g2)" stroke-width="1.5" fill="none" opacity="0.55"/>
-        <!-- core -->
         <circle cx="40" cy="40" r="10" fill="url(#g1)"/>
-        <!-- moon (rotates) -->
         <g class="orbit-planet">
           <circle cx="68" cy="40" r="5" fill="#a48fff" opacity="0.92"/>
         </g>
@@ -407,7 +493,6 @@
     </div>
 
     <button class="google-btn" id="googleBtn">
-      <!-- Google G logo -->
       <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true">
         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
         <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -426,57 +511,75 @@
 ═══════════════════════════════════════════════════════════ -->
 <div id="appScreen" class="screen">
 
-  <!-- SIDEBAR -->
-  <aside id="sidebar">
-    <div class="sb-header">
-      <svg class="orbit-logo-sm" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#b09aff"/><stop offset="100%" stop-color="#7857ff"/>
-          </linearGradient>
-        </defs>
-        <circle cx="15" cy="15" r="10.5" stroke="#7857ff" stroke-width="1" fill="none" opacity="0.5"/>
-        <circle cx="15" cy="15" r="4.5" fill="url(#g3)"/>
-        <g class="orbit-planet-sm">
-          <circle cx="25.5" cy="15" r="2" fill="#a48fff" opacity="0.9"/>
-        </g>
-      </svg>
-      <span>Orbit</span>
-    </div>
+  <!-- Mobile backdrop — tap to close sidebar -->
+  <div id="sidebarBackdrop"></div>
 
-    <div class="sb-actions">
-      <button id="newChatBtn">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
-          <path d="M12 5v14M5 12h14"/>
+  <!-- SIDEBAR WRAPPER — controls desktop collapse animation -->
+  <div id="sidebarWrap">
+    <aside id="sidebar">
+      <div class="sb-header">
+        <svg class="orbit-logo-sm" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#b09aff"/><stop offset="100%" stop-color="#7857ff"/>
+            </linearGradient>
+          </defs>
+          <circle cx="15" cy="15" r="10.5" stroke="#7857ff" stroke-width="1" fill="none" opacity="0.5"/>
+          <circle cx="15" cy="15" r="4.5" fill="url(#g3)"/>
+          <g class="orbit-planet-sm">
+            <circle cx="25.5" cy="15" r="2" fill="#a48fff" opacity="0.9"/>
+          </g>
         </svg>
-        New Chat
-      </button>
-    </div>
-
-    <div id="sessionsList">
-      <div class="sb-label">Chats</div>
-    </div>
-
-    <div class="sb-footer">
-      <div class="user-row">
-        <img id="userAvatar" src="" alt="avatar">
-        <div class="user-info">
-          <span class="u-name" id="userName"></span>
-          <span class="u-email" id="userEmail"></span>
-        </div>
-        <button id="signOutBtn" title="Sign out" aria-label="Sign out">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>
+        <span>Orbit</span>
+        <!-- Collapse button — hides the sidebar -->
+        <button id="sidebarCollapseBtn" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M15 18l-6-6 6-6"/>
           </svg>
         </button>
       </div>
-    </div>
-  </aside>
+
+      <div class="sb-actions">
+        <button id="newChatBtn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+            <path d="M12 5v14M5 12h14"/>
+          </svg>
+          New Chat
+        </button>
+      </div>
+
+      <div id="sessionsList">
+        <div class="sb-label">Chats</div>
+      </div>
+
+      <div class="sb-footer">
+        <div class="user-row">
+          <img id="userAvatar" src="" alt="avatar">
+          <div class="user-info">
+            <span class="u-name" id="userName"></span>
+            <span class="u-email" id="userEmail"></span>
+          </div>
+          <button id="signOutBtn" title="Sign out" aria-label="Sign out">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
 
   <!-- MAIN CHAT -->
   <main id="mainArea">
 
     <div id="chatHeader">
+      <!-- Sidebar toggle — always visible, opens/collapses the sidebar -->
+      <button id="sidebarToggleBtn" title="Toggle sidebar" aria-label="Toggle sidebar">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <path d="M3 6h18M3 12h18M3 18h18"/>
+        </svg>
+      </button>
+
       <span id="currentChatName">Select a chat</span>
       <button id="editTitleBtn" title="Rename" aria-label="Rename this chat">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -487,7 +590,6 @@
     </div>
 
     <div id="messagesArea">
-      <!-- Empty state (centered overlay) -->
       <div id="emptyState">
         <svg width="52" height="52" viewBox="0 0 80 80" fill="none">
           <circle cx="40" cy="40" r="28" stroke="#7857ff" stroke-width="1.5" fill="none" opacity="0.35"/>
@@ -496,7 +598,6 @@
         <p>Ask Orbit anything to get started</p>
       </div>
 
-      <!-- Message list -->
       <div id="msgList">
         <div id="msgInner"></div>
       </div>
@@ -544,7 +645,6 @@
   </div>
 </div>
 
-<!-- Toast notification -->
 <div id="toast" role="status" aria-live="polite"></div>
 
 <!-- ═══════════════════════════════════════════════════════════
@@ -617,13 +717,67 @@ const db   = firebase.firestore();
 
 // ── STATE ─────────────────────────────────────────────────────
 let user          = null;
-let activeSid     = null;      // current session ID
-let sessions      = [];        // [{id, name, updatedAt}]
+let activeSid     = null;
+let sessions      = [];
 let unsubSessions = null;
 let unsubMessages = null;
 let isBusy        = false;
 let renameTarget  = null;
 let deleteTarget  = null;
+
+// ── SIDEBAR STATE ─────────────────────────────────────────────
+let sidebarOpen = true;  // tracks desired open/closed state
+
+function isMobile() { return window.innerWidth <= 640; }
+
+function initSidebar() {
+  sidebarOpen = !isMobile();   // open on desktop, closed on mobile
+  applySidebarState();
+}
+
+function toggleSidebar() {
+  sidebarOpen = !sidebarOpen;
+  applySidebarState();
+}
+
+function applySidebarState() {
+  const wrap = document.getElementById('sidebarWrap');
+  const sb   = document.getElementById('sidebar');
+  const bd   = document.getElementById('sidebarBackdrop');
+
+  if (isMobile()) {
+    // Mobile: drawer pattern — use is-open class + backdrop
+    wrap.classList.remove('collapsed');
+    sb.classList.toggle('is-open', sidebarOpen);
+    bd.classList.toggle('visible', sidebarOpen);
+  } else {
+    // Desktop: wrapper width animation
+    sb.classList.remove('is-open');
+    bd.classList.remove('visible');
+    wrap.classList.toggle('collapsed', !sidebarOpen);
+  }
+}
+
+document.getElementById('sidebarToggleBtn').onclick   = toggleSidebar;
+document.getElementById('sidebarCollapseBtn').onclick = toggleSidebar;
+document.getElementById('sidebarBackdrop').onclick    = () => {
+  sidebarOpen = false;
+  applySidebarState();
+};
+
+// Re-apply on resize (e.g. rotating a phone, or desktop ↔ tablet)
+let resizeDebounce;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeDebounce);
+  resizeDebounce = setTimeout(() => {
+    // On desktop, make sure drawer classes are cleared
+    if (!isMobile()) {
+      document.getElementById('sidebar').classList.remove('is-open');
+      document.getElementById('sidebarBackdrop').classList.remove('visible');
+    }
+    applySidebarState();
+  }, 120);
+});
 
 // ── STARS ─────────────────────────────────────────────────────
 ;(function stars() {
@@ -699,6 +853,7 @@ function enterApp() {
     user.photoURL ||
     `https://ui-avatars.com/api/?name=${encodeURIComponent(user.displayName || 'U')}&background=7857ff&color=fff`;
   show('appScreen');
+  initSidebar();
   watchSessions();
 }
 
@@ -719,7 +874,6 @@ function watchSessions() {
       sessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderSidebar();
 
-      // if active session was deleted externally, reset
       if (activeSid && !sessions.find(s => s.id === activeSid)) {
         resetChat();
         if (sessions.length) pickSession(sessions[0].id);
@@ -780,7 +934,11 @@ function renderSidebar() {
 
 // ── PICK SESSION ──────────────────────────────────────────────
 function pickSession(sid) {
-  if (activeSid === sid) return;
+  if (activeSid === sid) {
+    // Still close sidebar on mobile even if same session tapped
+    if (isMobile()) { sidebarOpen = false; applySidebarState(); }
+    return;
+  }
   if (unsubMessages) { unsubMessages(); unsubMessages = null; }
   activeSid = sid;
 
@@ -792,6 +950,9 @@ function pickSession(sid) {
   document.getElementById('currentChatName').textContent = s?.name || 'Untitled';
   document.getElementById('msgInner').innerHTML = '';
   document.getElementById('emptyState').classList.remove('hidden');
+
+  // Auto-close sidebar on mobile after selecting a chat
+  if (isMobile()) { sidebarOpen = false; applySidebarState(); }
 
   watchMessages(sid);
 }
@@ -821,7 +982,6 @@ function watchMessages(sid) {
 
       document.getElementById('emptyState').classList.add('hidden');
 
-      // Diff-add only new messages (avoid full re-render)
       const existing = new Set([...inner.children].map(e => e.dataset.id));
       snap.docs.forEach(doc => {
         if (!existing.has(doc.id)) {
@@ -897,7 +1057,6 @@ async function send() {
   const text = inp.value.trim();
   if (!text || isBusy) return;
 
-  // Auto-create a session if none selected
   if (!activeSid) await createChat();
   if (!activeSid) return;
 
@@ -909,13 +1068,11 @@ async function send() {
   const sid = activeSid;
 
   try {
-    // Save user turn
     await db.collection(`users/${uid}/sessions/${sid}/messages`).add({
       role: 'user', content: text,
       timestamp: firebase.firestore.FieldValue.serverTimestamp(),
     });
 
-    // Auto-name session from first real message
     const s = sessions.find(x => x.id === sid);
     const nameUpdate = (s?.name === 'New Chat')
       ? { name: text.slice(0, 45) + (text.length > 45 ? '…' : ''), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
@@ -923,11 +1080,9 @@ async function send() {
     await db.doc(`users/${uid}/sessions/${sid}`).update(nameUpdate);
     if (nameUpdate.name) document.getElementById('currentChatName').textContent = nameUpdate.name;
 
-    // Show typing indicator
     document.getElementById('emptyState').classList.add('hidden');
     showTyping();
 
-    // Call backend
     let reply;
     try {
       const ctrl = new AbortController();
@@ -950,7 +1105,6 @@ async function send() {
 
     hideTyping();
 
-    // Save assistant turn
     await db.collection(`users/${uid}/sessions/${sid}/messages`).add({
       role: 'assistant', content: reply,
       timestamp: firebase.firestore.FieldValue.serverTimestamp(),
