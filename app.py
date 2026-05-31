@@ -11,8 +11,6 @@ CORS(app, resources={r"/*": {"origins": "*"}})
 
 hf_token = os.environ.get("HF_TOKEN")
 MODEL_ID = "Littendekitten/Orbit-AI"
-
-# 🔴 HIER ZAT DE FOUT VAN HUGGING FACE! DIT IS HET NIEUWE ADRES:
 API_URL = f"https://router.huggingface.co/hf-inference/models/{MODEL_ID}"
 headers = {"Authorization": f"Bearer {hf_token}"}
 
@@ -28,7 +26,6 @@ def home():
 
 @app.route('/chat', methods=['POST', 'OPTIONS'])
 def chat():
-    # Zorgt ervoor dat pre-flight CORS checks (OPTIONS) direct slagen
     if request.method == "OPTIONS":
         return jsonify({"status": "ok"}), 200
 
@@ -41,12 +38,12 @@ def chat():
     if not user_message:
         return jsonify({"reply": "⚠️ Ik heb geen bericht ontvangen."})
 
+    # We maken de parameters iets simpeler (return_full_text weggehaald voor de router)
     payload = {
         "inputs": user_message, 
         "parameters": {
             "max_new_tokens": 250, 
-            "temperature": 0.7, 
-            "return_full_text": False
+            "temperature": 0.7
         }
     }
     
@@ -54,9 +51,20 @@ def chat():
     for poging in range(max_pogingen):
         try:
             response = session.post(API_URL, headers=headers, json=payload, timeout=20)
-            response.raise_for_status() 
-            result = response.json()
             
+            # Probeer ALTIJD de JSON van Hugging Face te lezen, ook bij een fout!
+            try:
+                result = response.json()
+            except ValueError:
+                result = None
+
+            # Als Hugging Face een foutcode geeft (zoals 400), laat dan de ECHTE reden zien
+            if response.status_code != 200:
+                if result and "error" in result:
+                    return jsonify({"reply": f"⚠️ Hugging Face zegt ({response.status_code}): {result['error']}"})
+                return jsonify({"reply": f"⚠️ Server Fout ({response.status_code}): {response.text[:200]}"})
+
+            # Als alles 100% goed is gegaan (Status 200)
             if isinstance(result, list) and len(result) > 0 and 'generated_text' in result[0]:
                 return jsonify({"reply": result[0]['generated_text'].strip()})
             return jsonify({"reply": str(result)})
@@ -65,7 +73,7 @@ def chat():
             if poging < max_pogingen - 1:
                 time.sleep(2)
                 continue
-            return jsonify({"reply": f"💻 Verbindingsfout naar Hugging Face: {str(e)}"})
+            return jsonify({"reply": f"💻 Netwerkfout: {str(e)}"})
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 8080))
