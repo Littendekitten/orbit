@@ -11,7 +11,9 @@ CORS(app, resources={r"/*": {"origins": "*"}})
 
 hf_token = os.environ.get("HF_TOKEN")
 MODEL_ID = "Littendekitten/Orbit-AI"
-API_URL = f"https://api-inference.huggingface.co/models/{MODEL_ID}"
+
+# 🔴 HIER ZAT DE FOUT VAN HUGGING FACE! DIT IS HET NIEUWE ADRES:
+API_URL = f"https://router.huggingface.co/hf-inference/models/{MODEL_ID}"
 headers = {"Authorization": f"Bearer {hf_token}"}
 
 # Gebruik een Session object voor stabielere verbindingen
@@ -30,7 +32,6 @@ def chat():
     if request.method == "OPTIONS":
         return jsonify({"status": "ok"}), 200
 
-    # get_json(silent=True) voorkomt de 500 error als de data geen perfecte JSON is
     data = request.get_json(silent=True) or {}
     user_message = data.get('message', '')
     
