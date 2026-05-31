@@ -2,7 +2,7 @@ from flask import Flask, request, jsonify, render_template
 from flask_cors import CORS
 import os
 import requests
-import time  # NIEUW: Dit hebben we nodig om Python even te laten wachten
+import time
 
 app = Flask(__name__, template_folder='templates')
 CORS(app)
@@ -26,8 +26,10 @@ def chat():
     if not hf_token:
         return jsonify({"reply": "⚠️ Oeps! HF_TOKEN is niet gevonden op de server."})
 
-    # --- NIEUW: Slimme retry-loop voor de slaapstand ---
+    # Slimme retry-loop voor de slaapstand
     max_pogingen = 3
+    response = None
+    
     for poging in range(max_pogingen):
         try:
             payload = {
@@ -41,16 +43,15 @@ def chat():
             # Timeout toegevoegd zodat hij niet oneindig blijft hangen
             response = requests.post(API_URL, headers=headers, json=payload, timeout=15)
             
-            # Als we hier aankomen, is het gelukt! Breek uit de loop.
+            # Als we hier aankomen zonder error, is het gelukt!
             break 
             
         except requests.exceptions.RequestException as e:
             if poging < max_pogingen - 1:
-                print(f"Netwerk dipje. Server haalt even adem... poging {poging + 2} in 1.5 seconde.")
-                time.sleep(1.5) # Wacht 1,5 seconde en probeer opnieuw
+                print(f"Netwerk dipje. Poging {poging + 2} in 1.5 seconde.")
+                time.sleep(1.5)
             else:
                 return jsonify({"reply": f"💻 Netwerkfout naar HF na {max_pogingen} pogingen: {str(e)}"})
-    # ---------------------------------------------------
 
     # Resultaat verwerken
     try:
@@ -68,5 +69,6 @@ def chat():
     return jsonify({"reply": ai_reply})
 
 if __name__ == '__main__':
+    # Render gebruikt de PORT omgevingsvariabele
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port)
