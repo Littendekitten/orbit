@@ -12,6 +12,9 @@ MODEL_ID = "Littendekitten/Orbit-AI"
 API_URL = f"https://api-inference.huggingface.co/models/{MODEL_ID}"
 headers = {"Authorization": f"Bearer {hf_token}"}
 
+# Gebruik een Session object voor stabielere verbindingen
+session = requests.Session()
+
 @app.route('/')
 def home():
     return render_template('index.html')
@@ -21,54 +24,29 @@ def chat():
     data = request.json
     user_message = data.get('message', '')
     
-    print(f"Bericht ontvangen: {user_message}")
-
     if not hf_token:
         return jsonify({"reply": "⚠️ Oeps! HF_TOKEN is niet gevonden op de server."})
 
-    # Slimme retry-loop voor de slaapstand
-    max_pogingen = 3
-    response = None
+    payload = {"inputs": user_message, "parameters": {"max_new_tokens": 250, "temperature": 0.7, "return_full_text": False}}
     
+    max_pogingen = 3
     for poging in range(max_pogingen):
         try:
-            payload = {
-                "inputs": user_message,
-                "parameters": {
-                    "max_new_tokens": 250,
-                    "temperature": 0.7,
-                    "return_full_text": False
-                }
-            }
-            # Timeout toegevoegd zodat hij niet oneindig blijft hangen
-            response = requests.post(API_URL, headers=headers, json=payload, timeout=15)
+            # Gebruik de session in plaats van requests.post
+            response = session.post(API_URL, headers=headers, json=payload, timeout=20)
+            response.raise_for_status() # Geeft fout als status code niet 200 is
+            result = response.json()
             
-            # Als we hier aankomen zonder error, is het gelukt!
-            break 
+            if isinstance(result, list) and len(result) > 0 and 'generated_text' in result[0]:
+                return jsonify({"reply": result[0]['generated_text'].strip()})
+            return jsonify({"reply": str(result)})
             
-        except requests.exceptions.RequestException as e:
+        except Exception as e:
             if poging < max_pogingen - 1:
-                print(f"Netwerk dipje. Poging {poging + 2} in 1.5 seconde.")
-                time.sleep(1.5)
-            else:
-                return jsonify({"reply": f"💻 Netwerkfout naar HF na {max_pogingen} pogingen: {str(e)}"})
-
-    # Resultaat verwerken
-    try:
-        result = response.json()
-    except ValueError:
-        return jsonify({"reply": f"⚠️ HF API Error (Status {response.status_code}): {response.text[:150]}"})
-    
-    if isinstance(result, list) and len(result) > 0 and 'generated_text' in result[0]:
-        ai_reply = result[0]['generated_text'].strip()
-    elif isinstance(result, dict) and 'error' in result:
-        ai_reply = f"⚠️ Hugging Face zegt: {result['error']}"
-    else:
-        ai_reply = f"🤔 Vreemd antwoord van HF: {str(result)}"
-    
-    return jsonify({"reply": ai_reply})
+                time.sleep(2)
+                continue
+            return jsonify({"reply": f"💻 Verbindingsfout: {str(e)}"})
 
 if __name__ == '__main__':
-    # Render gebruikt de PORT omgevingsvariabele
     port = int(os.environ.get("PORT", 8080))
     app.run(host='0.0.0.0', port=port)
