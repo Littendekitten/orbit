@@ -393,6 +393,17 @@
     .dot:nth-child(3) { animation-delay: 0.32s; }
     @keyframes bounce { 0%,80%,100% { transform: translateY(0); opacity: 0.38; } 40% { transform: translateY(-7px); opacity: 1; } }
 
+    /* ─── STREAMING CURSOR ───────────────────────────────── */
+    .stream-cursor {
+      display: inline-block;
+      color: var(--accent-lt);
+      animation: blink 0.85s step-end infinite;
+      font-weight: 300;
+      margin-left: 1px;
+      font-family: 'Sora', sans-serif;
+    }
+    @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
     /* ─── INPUT BAR ──────────────────────────────────────── */
     #inputArea {
       padding: 14px 22px 18px;
@@ -1088,11 +1099,13 @@ async function send() {
   const sid = activeSid;
 
   try {
+    // Save the user message to Firestore
     await db.collection(`users/${uid}/sessions/${sid}/messages`).add({
       role: 'user', content: text,
       timestamp: firebase.firestore.FieldValue.serverTimestamp(),
     });
 
+    // Auto-name the chat on first message
     const s = sessions.find(x => x.id === sid);
     const nameUpdate = (s?.name === 'New Chat')
       ? { name: text.slice(0, 45) + (text.length > 45 ? '…' : ''), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
@@ -1103,27 +1116,54 @@ async function send() {
     document.getElementById('emptyState').classList.add('hidden');
     showTyping();
 
-    let reply;
+    let reply = '';
     try {
       const ctrl = new AbortController();
       const t    = setTimeout(() => ctrl.abort(), 95000);
       const res  = await fetch(`${BACKEND}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // Stuur de geselecteerde model-parameter nu direct mee naar je multi-model backend!
+        // Pass the selected model to the multi-model backend
         body: JSON.stringify({ user_id: uid, session_id: sid, message: text, model: selectedModel }),
         signal: ctrl.signal,
       });
       clearTimeout(t);
       if (!res.ok) throw new Error(`Server returned ${res.status}`);
-      const data = await res.json();
-      reply = data.reply || data.response || data.message || '(no response)';
+
+      // ── STREAMING RESPONSE ───────────────────────────────
+      const reader  = res.body.getReader();
+      const decoder = new TextDecoder();
+      let streamStarted = false;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value, { stream: true });
+        reply += chunk;
+
+        const typingEl = document.getElementById('typing');
+        if (typingEl) {
+          if (!streamStarted) {
+            // First chunk arrived — replace the bouncing dots with streamed text
+            streamStarted = true;
+            typingEl.querySelector('.msg-bubble').innerHTML =
+              `<span id="streamContent"></span><span class="stream-cursor">▋</span>`;
+          }
+          const sc = document.getElementById('streamContent');
+          if (sc) sc.innerHTML = md(reply);
+          scrollBottom();
+        }
+      }
+      // ─────────────────────────────────────────────────────
+
     } catch (err) {
       reply = err.name === 'AbortError'
         ? '⚠️ Orbit is taking a while to wake up. Please try again in a moment.'
         : `⚠️ Could not reach the Orbit server: ${err.message}`;
     }
 
+    // Remove the streaming bubble, then persist the full reply to Firestore
     hideTyping();
 
     await db.collection(`users/${uid}/sessions/${sid}/messages`).add({
