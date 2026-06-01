@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Orbit</title>
   <link rel="icon" type="image/png" href="favicon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)">
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin>
+  <link href="[https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap](https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;500&display=swap)" rel="stylesheet">
   <style>
     /* ─── TOKENS ─────────────────────────────────────────── */
     :root {
@@ -251,6 +251,48 @@
     #sidebarToggleBtn:hover { background: var(--hover); color: var(--text); }
 
     #currentChatName { font-size: 14.5px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    
+    /* ─── MODEL SELECTOR (NEW) ───────────────────────────── */
+    .model-select-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0 12px;
+      margin-right: 4px;
+      transition: all 0.15s var(--ease);
+    }
+    .model-select-wrap:hover {
+      border-color: var(--border-hi);
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+    #modelSelect {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: 'Sora', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 22px 6px 4px;
+      cursor: pointer;
+      outline: none;
+      -webkit-appearance: none;
+      -moz-appearance: none;
+      appearance: none;
+    }
+    #modelSelect option {
+      background: var(--panel);
+      color: var(--text);
+    }
+    .model-select-wrap .dropdown-icon {
+      position: absolute;
+      right: 12px;
+      pointer-events: none;
+      color: var(--text-dim);
+    }
+
     #editTitleBtn {
       display: flex; align-items: center; justify-content: center;
       width: 30px; height: 30px; border-radius: 7px; color: var(--text-muted);
@@ -309,6 +351,37 @@
       border-bottom-left-radius: 4px;
       font-family: 'JetBrains Mono', monospace; font-size: 13px;
     }
+    
+    /* ─── CODE CONTAINER & COPY BUTTON (NEW) ────────────── */
+    .code-block-container {
+      position: relative;
+      margin: 10px 0;
+      width: 100%;
+    }
+    .code-block-container pre {
+      margin: 0 !important;
+    }
+    .copy-code-btn {
+      position: absolute;
+      right: 10px;
+      top: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: 'Sora', sans-serif;
+      font-weight: 500;
+      color: var(--text-dim);
+      transition: all 0.15s var(--ease);
+      z-index: 10;
+    }
+    .copy-code-btn:hover {
+      background: var(--hover);
+      color: var(--text);
+      border-color: var(--border-hi);
+    }
+
     .msg-bubble code { background: rgba(0,0,0,0.32); padding: 2px 5px; border-radius: 4px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
     .msg-bubble pre  { background: rgba(0,0,0,0.42); padding: 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
     .msg-bubble pre code { background: none; padding: 0; }
@@ -426,6 +499,9 @@
 
       #chatHeader { padding: 0 12px; gap: 6px; }
       #currentChatName { font-size: 13.5px; }
+      
+      #modelSelect { font-size: 12px; padding: 4px 18px 4px 2px; }
+      .model-select-wrap { padding: 0 6px; margin-right: 2px; }
 
       #msgInner { padding: 0 14px; }
       .msg-bubble { max-width: 90%; font-size: 13.5px; }
@@ -441,19 +517,18 @@
       #toast { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 12px)); }
     }
   </style>
-  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js"></script>
+  <script src="[https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js](https://www.gstatic.com/firebasejs/10.11.0/firebase-app-compat.js)"></script>
+  <script src="[https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js](https://www.gstatic.com/firebasejs/10.11.0/firebase-auth-compat.js)"></script>
+  <script src="[https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js](https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore-compat.js)"></script>
 </head>
 <body>
 
 <canvas id="stars"></canvas>
 
-<!-- LOGIN SCREEN -->
 <div id="loginScreen" class="screen">
   <div class="login-card">
     <div class="brand">
-      <svg class="orbit-logo" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <svg class="orbit-logo" viewBox="0 0 80 80" fill="none" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
         <defs>
           <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0%" stop-color="#b09aff"/>
@@ -488,7 +563,6 @@
   </div>
 </div>
 
-<!-- MAIN APP -->
 <div id="appScreen" class="screen">
 
   <div id="sidebarBackdrop"></div>
@@ -496,7 +570,7 @@
   <div id="sidebarWrap">
     <aside id="sidebar">
       <div class="sb-header">
-        <svg class="orbit-logo-sm" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg class="orbit-logo-sm" viewBox="0 0 30 30" fill="none" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">
           <defs>
             <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
               <stop offset="0%" stop-color="#b09aff"/><stop offset="100%" stop-color="#7857ff"/>
@@ -554,6 +628,17 @@
         </svg>
       </button>
       <span id="currentChatName">Select a chat</span>
+      
+      <div class="model-select-wrap">
+        <select id="modelSelect" aria-label="Select Model">
+          <option value="0.02" selected>SpaceStar 0.02</option>
+          <option value="0.01">SpaceStar 0.01</option>
+        </select>
+        <svg class="dropdown-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+          <path d="M6 9l6 6 6-6"/>
+        </svg>
+      </div>
+
       <button id="editTitleBtn" title="Rename" aria-label="Rename this chat">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/>
@@ -588,7 +673,6 @@
   </main>
 </div>
 
-<!-- RENAME MODAL -->
 <div class="overlay" id="renameOverlay">
   <div class="modal" role="dialog" aria-labelledby="renameTitle">
     <h3 id="renameTitle">Rename Chat</h3>
@@ -601,7 +685,6 @@
   </div>
 </div>
 
-<!-- DELETE MODAL -->
 <div class="overlay" id="deleteOverlay">
   <div class="modal" role="dialog" aria-labelledby="deleteTitle">
     <h3 id="deleteTitle">Delete Chat</h3>
@@ -628,7 +711,7 @@ const firebaseConfig = {
 };
 
 // ── backend ──────────────────────────────
-const BACKEND = "https://littendekitten-orbit-backend.hf.space";
+const BACKEND = "[https://littendekitten-orbit-backend.hf.space](https://littendekitten-orbit-backend.hf.space)";
 // ─────────────────────────────────────────────────────────────
   
 firebase.initializeApp(firebaseConfig);
@@ -645,6 +728,7 @@ let renameTarget  = null;
 let deleteTarget  = null;
 
 let sidebarOpen = true;
+let selectedModel = "0.02"; // Global state voor de actieve model-versie
 
 function isMobile() { return window.innerWidth <= 640; }
 
@@ -692,6 +776,12 @@ window.addEventListener('resize', () => {
     applySidebarState();
   }, 120);
 });
+
+// Listener voor het wisselen van model via het menu
+document.getElementById('modelSelect').onchange = function() {
+  selectedModel = this.value;
+  toast(`Model gewijzigd naar SpaceStar ${selectedModel}`);
+};
 
 // ── STARS ─────────────────────────────────────────────────────
 ;(function stars() {
@@ -914,10 +1004,37 @@ function buildMsg(id, data) {
   return div;
 }
 
+// Globale kopieer-functie voor codeblokken
+function copyCode(btn) {
+  const container = btn.closest('.code-block-container');
+  const codeEl = container.querySelector('code');
+  if (!codeEl) return;
+  
+  const text = codeEl.textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    btn.textContent = 'Copied!';
+    btn.style.borderColor = 'var(--teal)';
+    btn.style.color = 'var(--teal)';
+    setTimeout(() => {
+      btn.textContent = 'Copy';
+      btn.style.borderColor = 'rgba(255, 255, 255, 0.12)';
+      btn.style.color = 'var(--text-dim)';
+    }, 2000);
+  }).catch(err => {
+    console.error('Kopiëren mislukt:', err);
+  });
+}
+
 function md(raw) {
   return raw
     .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    .replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>')
+    // Genereert een container met een ingebouwde copy button voor codeblokken
+    .replace(/```([\s\S]*?)```/g, (match, code) => {
+      return `<div class="code-block-container">
+                <button class="copy-code-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>${code}</code></pre>
+              </div>`;
+    })
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
@@ -993,7 +1110,8 @@ async function send() {
       const res  = await fetch(`${BACKEND}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: uid, session_id: sid, message: text }),
+        // Stuur de geselecteerde model-parameter nu direct mee naar je multi-model backend!
+        body: JSON.stringify({ user_id: uid, session_id: sid, message: text, model: selectedModel }),
         signal: ctrl.signal,
       });
       clearTimeout(t);
@@ -1030,10 +1148,7 @@ function showTyping() {
   el.className = 'msg assistant';
   el.innerHTML = `
     <div class="msg-label">
-      <svg width="11" height="11" viewBox="0 0 80 80" fill="none">
-        <circle cx="40" cy="40" r="28" stroke="currentColor" stroke-width="3" fill="none" opacity="0.5"/>
-        <circle cx="40" cy="40" r="10" fill="currentColor"/>
-      </svg>
+      <svg width="11" height="11" viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="28" stroke="currentColor" stroke-width="3" fill="none" opacity="0.5"/><circle cx="40" cy="40" r="10" fill="currentColor"/></svg>
       Orbit
     </div>
     <div class="msg-bubble">
