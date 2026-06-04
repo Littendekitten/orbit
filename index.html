@@ -739,7 +739,7 @@ let renameTarget  = null;
 let deleteTarget  = null;
 
 let sidebarOpen = true;
-let selectedModel = "0.02"; // Global state voor de actieve model-versie
+let selectedModel = "0.02"; // Global state for the active model version
 
 function isMobile() { return window.innerWidth <= 640; }
 
@@ -788,10 +788,10 @@ window.addEventListener('resize', () => {
   }, 120);
 });
 
-// Listener voor het wisselen van model via het menu
+// Listener for switching the model via the menu
 document.getElementById('modelSelect').onchange = function() {
   selectedModel = this.value;
-  toast(`Model gewijzigd naar SpaceStar ${selectedModel}`);
+  toast(`Model switched to SpaceStar ${selectedModel}`);
 };
 
 // ── STARS ─────────────────────────────────────────────────────
@@ -1123,8 +1123,8 @@ async function send() {
       const res  = await fetch(`${BACKEND}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        // Pass the selected model to the multi-model backend
-        body: JSON.stringify({ user_id: uid, session_id: sid, message: text, model: selectedModel }),
+        // Pass the prompt and model version to the backend
+        body: JSON.stringify({ prompt: text, version: selectedModel }),
         signal: ctrl.signal,
       });
       clearTimeout(t);
