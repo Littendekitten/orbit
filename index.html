@@ -1130,32 +1130,13 @@ async function send() {
       clearTimeout(t);
       if (!res.ok) throw new Error(`Server returned ${res.status}`);
 
-      // ── STREAMING RESPONSE ───────────────────────────────
-      const reader  = res.body.getReader();
-      const decoder = new TextDecoder();
-      let streamStarted = false;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        const chunk = decoder.decode(value, { stream: true });
-        reply += chunk;
-
-        const typingEl = document.getElementById('typing');
-        if (typingEl) {
-          if (!streamStarted) {
-            // First chunk arrived — replace the bouncing dots with streamed text
-            streamStarted = true;
-            typingEl.querySelector('.msg-bubble').innerHTML =
-              `<span id="streamContent"></span><span class="stream-cursor">▋</span>`;
-          }
-          const sc = document.getElementById('streamContent');
-          if (sc) sc.innerHTML = md(reply);
-          scrollBottom();
-        }
-      }
-      // ─────────────────────────────────────────────────────
+      // ── JSON RESPONSE ─────────────────────────────────────
+      const data = await res.json();
+      // Extract the "response" field and strip any stray model control tags
+      reply = (data.response || '')
+        .replace(/<\|(?:end|user|assistant|thought)\|>/g, '')
+        .trim();
+      // ──────────────────────────────────────────────────────
 
     } catch (err) {
       reply = err.name === 'AbortError'
