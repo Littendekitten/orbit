@@ -404,6 +404,46 @@
     }
     @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
 
+    /* ─── THINK BLOCK (Claude-style) ────────────────────── */
+    .think-wrap {
+      margin: 0 0 10px 0;
+      border-radius: 8px;
+      border: 1px solid rgba(120, 100, 255, 0.20);
+      overflow: hidden;
+      background: rgba(8, 8, 22, 0.55);
+    }
+    .think-toggle {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 12px; cursor: pointer; user-select: none;
+      width: 100%; text-align: left; background: transparent;
+      transition: background 0.15s var(--ease);
+      font-family: 'Sora', sans-serif;
+    }
+    .think-toggle:hover { background: rgba(120, 87, 255, 0.09); }
+    .think-icon { color: var(--accent-lt); display: flex; align-items: center; flex-shrink: 0; }
+    .think-label {
+      flex: 1; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+      color: var(--accent-lt); text-transform: uppercase;
+    }
+    .think-count {
+      font-size: 10px; color: var(--text-muted); font-weight: 400;
+      letter-spacing: 0; text-transform: none; margin-left: 4px;
+    }
+    .think-arrow { color: var(--text-muted); transition: transform 0.22s var(--ease); flex-shrink: 0; }
+    .think-wrap.is-open .think-arrow { transform: rotate(180deg); }
+    .think-body { overflow: hidden; max-height: 0; transition: max-height 0.32s ease; }
+    .think-wrap.is-open .think-body { max-height: 1200px; }
+    .think-inner {
+      padding: 10px 13px 13px;
+      border-top: 1px solid rgba(120, 100, 255, 0.12);
+      font-size: 11.5px; font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted); line-height: 1.75;
+    }
+    .think-inner code {
+      background: rgba(0,0,0,0.28); padding: 1px 4px;
+      border-radius: 3px; font-size: 11px;
+    }
+
     /* ─── INPUT BAR ──────────────────────────────────────── */
     #inputArea {
       padding: 14px 22px 18px;
@@ -999,6 +1039,43 @@ function watchMessages(sid) {
     }, err => toast('Message sync error: ' + err.message, true));
 }
 
+// ── THINK BLOCKS ──────────────────────────────────────────────
+let _thinkIdx = 0;
+
+function buildThinkBlock(rawContent) {
+  const id    = 'think-' + (++_thinkIdx);
+  const words = rawContent.split(/\s+/).filter(Boolean).length;
+  // Safe-escape the thought content then apply light markdown
+  const inner = rawContent
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n/g, '<br>');
+
+  return `
+    <div class="think-wrap" id="${id}">
+      <button class="think-toggle" onclick="toggleThink('${id}')">
+        <span class="think-icon">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a7 7 0 017 7c0 2.6-1.4 4.9-3.5 6.2L15 17H9l-.5-1.8C6.4 13.9 5 11.6 5 9a7 7 0 017-7z"/>
+            <path d="M9 21h6M10 17v4M14 17v4"/>
+          </svg>
+        </span>
+        <span class="think-label">Thinking<span class="think-count">&nbsp;·&nbsp;${words} words</span></span>
+        <svg class="think-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M6 9l6 6 6-6"/>
+        </svg>
+      </button>
+      <div class="think-body">
+        <div class="think-inner">${inner}</div>
+      </div>
+    </div>`;
+}
+
+function toggleThink(id) {
+  document.getElementById(id)?.classList.toggle('is-open');
+}
+
 function buildMsg(id, data) {
   const div = document.createElement('div');
   div.className = `msg ${data.role}`;
@@ -1009,9 +1086,21 @@ function buildMsg(id, data) {
     ? `<svg width="11" height="11" viewBox="0 0 80 80" fill="none"><circle cx="40" cy="40" r="28" stroke="currentColor" stroke-width="3" fill="none" opacity="0.5"/><circle cx="40" cy="40" r="10" fill="currentColor"/></svg>`
     : '';
 
+  let content   = data.content || '';
+  let thinkHtml = '';
+
+  // Extract <denk>...</denk> reasoning blocks from assistant messages
+  // and render them as professional collapsible think blocks
+  if (data.role === 'assistant') {
+    content = content.replace(/<denk>([\s\S]*?)<\/denk>/gi, (_, thought) => {
+      thinkHtml += buildThinkBlock(thought.trim());
+      return '';
+    }).trim();
+  }
+
   div.innerHTML = `
     <div class="msg-label">${icon}${label}</div>
-    <div class="msg-bubble">${md(data.content || '')}</div>`;
+    <div class="msg-bubble">${thinkHtml}${md(content)}</div>`;
   return div;
 }
 
@@ -1132,7 +1221,9 @@ async function send() {
 
       // ── JSON RESPONSE ─────────────────────────────────────
       const data = await res.json();
-      // Extract the "response" field and strip any stray model control tags
+      // Extract the "response" field and strip stray model control tokens.
+      // <denk>...</denk> blocks are intentionally kept so buildMsg() can
+      // render them as professional collapsible thinking sections.
       reply = (data.response || '')
         .replace(/<\|(?:end|user|assistant|thought)\|>/g, '')
         .trim();
