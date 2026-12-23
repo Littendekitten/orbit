@@ -120,20 +120,6 @@
         </svg>
       </button>
       <span id="currentChatName">Select a chat</span>
-      
-      <label style="display:flex;align-items:center;gap:5px;font-size:12px;margin-right:8px;cursor:pointer" title="Think before answering (SpaceStar 0.01 only, slower)">
-        <input type="checkbox" id="thinkToggle"> Think
-      </label>
-
-      <div class="model-select-wrap">
-        <select id="modelSelect" aria-label="Select Model">
-          <option value="0.02" selected>SpaceStar 0.02</option>
-          <option value="0.01">SpaceStar 0.01</option>
-        </select>
-        <svg class="dropdown-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
-          <path d="M6 9l6 6 6-6"/>
-        </svg>
-      </div>
 
       <button id="editTitleBtn" title="Rename" aria-label="Rename this chat">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -159,6 +145,19 @@
     <div id="inputArea">
       <div class="input-wrap">
         <textarea id="msgInput" placeholder="Message Orbit…" rows="1" aria-label="Message input"></textarea>
+        <label class="think-pill" title="Think before answering (0.01 only, slower)">
+          <input type="checkbox" id="thinkToggle"><span>✦ Think</span>
+        </label>
+
+      <div class="model-select-wrap">
+        <select id="modelSelect" aria-label="Select Model">
+          <option value="0.02" selected>SpaceStar 0.02</option>
+          <option value="0.01">SpaceStar 0.01</option>
+        </select>
+        <svg class="dropdown-icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+          <path d="M6 9l6 6 6-6"/>
+        </svg>
+      </div>
         <button id="sendBtn" disabled aria-label="Send">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z"/>
