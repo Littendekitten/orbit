@@ -457,12 +457,12 @@ async function send() {
     let reply = '';
     try {
       const ctrl = new AbortController();
-      const t    = setTimeout(() => ctrl.abort(), 300000);
+      const t    = null; // no time limit
       const res  = await fetch(`${BACKEND}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // Pass the prompt and model version to the backend
-        body: JSON.stringify({ prompt: text, version: selectedModel, think: document.getElementById('thinkToggle').checked }),
+        body: JSON.stringify({ prompt: text, version: selectedModel, effort: document.getElementById('effortSelect').value }),
         signal: ctrl.signal,
       });
       clearTimeout(t);
