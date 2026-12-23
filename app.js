@@ -437,6 +437,12 @@ async function send() {
   const sid = activeSid;
 
   try {
+    // Memory: earlier messages of this chat (read before saving the new one)
+    const past = await db.collection(`users/${uid}/sessions/${sid}/messages`).orderBy('timestamp').get();
+    const history = past.docs.map(d => d.data())
+      .filter(m => m.content && !m.content.startsWith('⚠️'))
+      .map(m => ({ role: m.role, content: m.content.replace(/<denk>[\s\S]*?<\/denk>/g, '').trim() }));
+
     // Save the user message to Firestore
     await db.collection(`users/${uid}/sessions/${sid}/messages`).add({
       role: 'user', content: text,
@@ -462,17 +468,40 @@ async function send() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // Pass the prompt and model version to the backend
-        body: JSON.stringify({ prompt: text, version: selectedModel, effort: document.getElementById('effortSelect').value }),
+        body: JSON.stringify({ prompt: text, version: selectedModel, effort: document.getElementById('effortSelect').value, history, stream: true }),
         signal: ctrl.signal,
       });
       clearTimeout(t);
       if (!res.ok) throw new Error(`Server returned ${res.status}`);
 
-      // ── JSON RESPONSE ─────────────────────────────────────
-      const data = await res.json();
-      // Extract the "response" field and strip stray model control tokens.
-      // <denk>...</denk> blocks are intentionally kept so buildMsg() can
-      // render them as professional collapsible thinking sections.
+      // ── LIVE RESPONSE ─────────────────────────────────────
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '', live = '', data = null;
+      const handle = line => {
+        if (!line.trim()) return;           // keep-alive
+        const msg = JSON.parse(line);
+        if (msg.done) data = msg.done;
+        else if (msg.response !== undefined) data = msg; // older server
+        else {
+          live += msg.t;
+          const bubble = document.querySelector('#typing .msg-bubble');
+          if (bubble && sid === activeSid) {
+            bubble.style.whiteSpace = 'pre-wrap';
+            bubble.textContent = live.replace(/<\/?denk>/g, '');
+            scrollBottom();
+          }
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split('\n');
+        buffer = done ? '' : lines.pop();
+        lines.forEach(handle);
+        if (done) break;
+      }
+      if (!data) throw new Error('The answer was cut off');
       reply = (data.response || '')
         .replace(/<\|(?:end|user|assistant|thought)\|>/g, '')
         .trim();
