@@ -815,3 +815,185 @@ select { color: inherit; }
   .orbit-planet,
   .orbit-planet-sm { animation: none !important; }
 }
+
+
+/* 13 · GENERATED FILE ARTIFACTS --------------------------------
+   Compact cards keep source out of the conversation flow. The code viewer
+   uses one pre/code node (not per-line spans) to stay responsive for large files. */
+.orbit-artifact-card {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  width: min(100%, 620px);
+  min-height: 72px;
+  margin: 15px 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(38, 34, 51, .92), rgba(27, 25, 36, .96));
+  box-shadow: 0 7px 22px rgba(0, 0, 0, .12);
+}
+.orbit-artifact-open {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 13px 15px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.orbit-artifact-open:hover { background: rgba(255,255,255,.035); }
+.orbit-artifact-file-icon {
+  display: inline-flex;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(176,154,255,.24);
+  border-radius: 9px;
+  background: var(--accent-soft);
+  color: #c9bcff;
+  font: 600 9px/1 var(--font-mono);
+  letter-spacing: -.02em;
+}
+.orbit-artifact-meta { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; gap: 5px; }
+.orbit-artifact-name { overflow: hidden; color: var(--text); font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.orbit-artifact-detail { color: var(--text-muted); font: 10px/1.4 var(--font-mono); }
+.orbit-artifact-open-label { flex: 0 0 auto; color: #c7baff; font-size: 11px; opacity: .8; }
+.orbit-artifact-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 5px; padding: 0 10px 0 0; }
+.orbit-artifact-icon-btn {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: rgba(255,255,255,.035);
+  color: var(--text-muted);
+  font-size: 15px;
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease), border-color 160ms var(--ease);
+}
+.orbit-artifact-icon-btn:hover { border-color: var(--border-strong); background: var(--accent-soft); color: var(--text); }
+.orbit-artifact-run { color: #b7f0dd; }
+.orbit-stream-file-status {
+  display: inline-flex;
+  width: max-content;
+  max-width: 100%;
+  align-items: center;
+  gap: 9px;
+  margin: 9px 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(120,87,255,.08);
+  color: #c9bcff;
+  font: 11px/1.4 var(--font-mono);
+}
+.orbit-artifact-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  justify-content: flex-end;
+  visibility: hidden;
+  pointer-events: none;
+}
+.orbit-artifact-overlay.open { visibility: visible; pointer-events: auto; }
+.orbit-artifact-scrim {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgba(4,4,9,.58);
+  opacity: 0;
+  transition: opacity 190ms var(--ease);
+  cursor: default;
+}
+.orbit-artifact-overlay.open .orbit-artifact-scrim { opacity: 1; }
+.orbit-artifact-drawer {
+  position: relative;
+  display: flex;
+  width: min(760px, 58vw);
+  min-width: min(540px, 100vw);
+  height: 100%;
+  flex-direction: column;
+  border-left: 1px solid var(--border-strong);
+  background: #17151f;
+  box-shadow: -20px 0 70px rgba(0,0,0,.28);
+  transform: translateX(28px);
+  transition: transform 210ms cubic-bezier(.2,.7,.2,1);
+  outline: none;
+}
+.orbit-artifact-overlay.open .orbit-artifact-drawer { transform: translateX(0); }
+.orbit-artifact-header { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; border-bottom: 1px solid var(--border); }
+.orbit-artifact-heading { display: flex; min-width: 0; align-items: center; gap: 12px; }
+.orbit-artifact-heading-copy { min-width: 0; }
+.orbit-artifact-heading-copy h2 { overflow: hidden; margin: 0; color: var(--text); font: 500 17px/1.3 var(--font-body); text-overflow: ellipsis; white-space: nowrap; }
+.orbit-artifact-heading-copy p { margin: 4px 0 0; color: var(--text-muted); font: 10px/1.4 var(--font-mono); }
+.orbit-artifact-close { display: inline-flex; width: 34px; height: 34px; flex: 0 0 auto; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 9px; background: transparent; color: var(--text-muted); font-size: 23px; line-height: 1; cursor: pointer; }
+.orbit-artifact-close:hover { background: var(--surface-subtle); color: var(--text); }
+.orbit-artifact-toolbar { display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 18px; border-bottom: 1px solid var(--border); background: rgba(255,255,255,.018); }
+.orbit-artifact-tabs, .orbit-artifact-toolbar-actions { display: flex; align-items: center; gap: 7px; }
+.orbit-artifact-tabs button, .orbit-artifact-toolbar-btn { min-height: 32px; padding: 7px 11px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-muted); font-size: 11px; cursor: pointer; }
+.orbit-artifact-tabs button.active { border-color: var(--border); background: var(--surface-subtle); color: var(--text); }
+.orbit-artifact-toolbar-btn { border-color: var(--border); background: rgba(255,255,255,.025); color: var(--text); }
+.orbit-artifact-toolbar-btn:hover { border-color: var(--border-strong); background: var(--accent-soft); }
+.orbit-artifact-toolbar-btn.is-copied { border-color: rgba(62,214,192,.35); color: var(--teal); }
+.orbit-artifact-toolbar-primary { border-color: rgba(176,154,255,.32); background: var(--accent-soft); color: #d3c9ff; }
+.orbit-artifact-body { position: relative; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.orbit-artifact-code-view, .orbit-artifact-preview-view { width: 100%; height: 100%; overflow: auto; }
+.orbit-artifact-pre { min-width: 100%; min-height: 100%; margin: 0; padding: 22px 24px 44px; overflow: auto; color: #e6e0ef; background: #121119; font: 12px/1.72 var(--font-mono); tab-size: 2; white-space: pre; }
+.orbit-artifact-pre code { display: block; min-width: max-content; color: inherit; font: inherit; white-space: inherit; }
+.orbit-artifact-preview-note { padding: 9px 14px; border-bottom: 1px solid var(--border); color: var(--text-muted); font: 10px/1.4 var(--font-mono); }
+.orbit-artifact-preview-view iframe { display: block; width: 100%; height: calc(100% - 34px); border: 0; background: white; }
+body.orbit-artifact-open { overflow: hidden; }
+
+@media (max-width: 760px) {
+  .orbit-artifact-card { width: 100%; gap: 3px; }
+  .orbit-artifact-open { gap: 9px; padding: 11px; }
+  .orbit-artifact-open-label { display: none; }
+  .orbit-artifact-actions { gap: 4px; padding-right: 7px; }
+  .orbit-artifact-drawer { width: 100%; min-width: 0; }
+  .orbit-artifact-header { padding: 14px; }
+  .orbit-artifact-toolbar { padding: 9px 11px; }
+  .orbit-artifact-pre { padding: 15px 13px 34px; font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-artifact-scrim, .orbit-artifact-drawer { transition: none !important; }
+}
+
+
+/* Generation controls: the composer send button becomes a clear Stop square. */
+#sendBtn.is-stop {
+  border-color: rgba(255, 130, 146, .42);
+  background: #d94f68;
+  color: #fff;
+}
+#sendBtn.is-stop:hover:not(:disabled) {
+  background: #ed647b;
+  transform: translateY(-1px);
+}
+#sendBtn.is-stop:focus-visible {
+  outline-color: #ff9aab;
+}
+.orbit-stop-note {
+  display: inline-flex;
+  align-items: center;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 130, 146, .2);
+  border-radius: 8px;
+  background: rgba(217, 79, 104, .08);
+  color: #f0a2b0;
+  font: 10px/1.45 var(--font-mono);
+}

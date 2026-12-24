@@ -12,6 +12,8 @@ const firebaseConfig = {
 
 // ── backend ──────────────────────────────
 const BACKEND = "https://littendekitten-orbit-backend.hf.space";
+const PENDING_JOB_KEY = 'orbit.pendingGeneration.v1';
+const JOB_POLL_INTERVAL = 1100;
 // ─────────────────────────────────────────────────────────────
   
 firebase.initializeApp(firebaseConfig);
@@ -24,6 +26,8 @@ let sessions      = [];
 let unsubSessions = null;
 let unsubMessages = null;
 let isBusy        = false;
+let activeJobControl = null;
+let resumeJobPromise = null;
 let renameTarget  = null;
 let deleteTarget  = null;
 
@@ -202,6 +206,9 @@ function watchSessions() {
     .onSnapshot(snap => {
       sessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
       renderSidebar();
+      if (!resumeJobPromise) {
+        resumeJobPromise = resumePendingJob().finally(() => { resumeJobPromise = null; });
+      }
       if (activeSid && !sessions.find(s => s.id === activeSid)) {
         resetChat();
         if (sessions.length) pickSession(sessions[0].id);
@@ -385,42 +392,374 @@ function buildMsg(id, data) {
   return div;
 }
 
-// Globale kopieer-functie voor codeblokken
-function copyCode(btn) {
-  const container = btn?.closest?.('.code-block-container');
-  const codeEl = container?.querySelector('code');
-  if (!codeEl) return;
-  
-  const text = codeEl.textContent;
-  navigator.clipboard.writeText(text).then(() => {
-    btn.textContent = 'Copied!';
-    btn.style.borderColor = 'var(--teal)';
-    btn.style.color = 'var(--teal)';
-    setTimeout(() => {
-      btn.textContent = 'Copy';
-      btn.style.borderColor = 'rgba(255, 255, 255, 0.12)';
-      btn.style.color = 'var(--text-dim)';
-    }, 2000);
-  }).catch(err => {
-    console.error('Kopiëren mislukt:', err);
+// ── GENERATED FILE ARTIFACTS ──────────────────────────────────
+// Fenced code is represented as a compact file card. Source is kept verbatim
+// in memory so copy/download never depends on rendered DOM whitespace.
+const orbitArtifacts = new Map();
+let activeArtifactId = null;
+let artifactPreviousFocus = null;
+
+const ARTIFACT_TYPES = {
+  html: { ext: 'html', name: 'index.html', mime: 'text/html' },
+  xml: { ext: 'xml', name: 'document.xml', mime: 'application/xml' },
+  svg: { ext: 'svg', name: 'image.svg', mime: 'image/svg+xml' },
+  css: { ext: 'css', name: 'styles.css', mime: 'text/css' },
+  js: { ext: 'js', name: 'script.js', mime: 'text/javascript' },
+  javascript: { ext: 'js', name: 'script.js', mime: 'text/javascript' },
+  ts: { ext: 'ts', name: 'script.ts', mime: 'text/plain' },
+  typescript: { ext: 'ts', name: 'script.ts', mime: 'text/plain' },
+  jsx: { ext: 'jsx', name: 'App.jsx', mime: 'text/jsx' },
+  tsx: { ext: 'tsx', name: 'App.tsx', mime: 'text/plain' },
+  py: { ext: 'py', name: 'main.py', mime: 'text/x-python' },
+  python: { ext: 'py', name: 'main.py', mime: 'text/x-python' },
+  json: { ext: 'json', name: 'data.json', mime: 'application/json' },
+  jsonl: { ext: 'jsonl', name: 'data.jsonl', mime: 'application/x-ndjson' },
+  md: { ext: 'md', name: 'README.md', mime: 'text/markdown' },
+  markdown: { ext: 'md', name: 'README.md', mime: 'text/markdown' },
+  sh: { ext: 'sh', name: 'script.sh', mime: 'text/x-shellscript' },
+  bash: { ext: 'sh', name: 'script.sh', mime: 'text/x-shellscript' },
+  sql: { ext: 'sql', name: 'query.sql', mime: 'text/plain' },
+  yaml: { ext: 'yaml', name: 'config.yaml', mime: 'text/yaml' },
+  yml: { ext: 'yml', name: 'config.yml', mime: 'text/yaml' },
+  toml: { ext: 'toml', name: 'config.toml', mime: 'text/plain' },
+  java: { ext: 'java', name: 'Main.java', mime: 'text/x-java-source' },
+  rust: { ext: 'rs', name: 'main.rs', mime: 'text/plain' },
+  rs: { ext: 'rs', name: 'main.rs', mime: 'text/plain' },
+  go: { ext: 'go', name: 'main.go', mime: 'text/plain' },
+  c: { ext: 'c', name: 'main.c', mime: 'text/plain' },
+  cpp: { ext: 'cpp', name: 'main.cpp', mime: 'text/plain' },
+  csharp: { ext: 'cs', name: 'Program.cs', mime: 'text/plain' },
+  cs: { ext: 'cs', name: 'Program.cs', mime: 'text/plain' },
+  text: { ext: 'txt', name: 'notes.txt', mime: 'text/plain' },
+  txt: { ext: 'txt', name: 'notes.txt', mime: 'text/plain' },
+};
+
+function artifactId() {
+  return (window.crypto?.randomUUID?.() || `artifact-${Date.now()}-${Math.random().toString(16).slice(2)}`)
+    .replace(/[^a-zA-Z0-9_-]/g, '');
+}
+
+function safeFilename(value, fallback) {
+  const clean = String(value || '').trim().replace(/[\\/\0-\x1f:*?"<>|]/g, '-').replace(/^\.+/, '');
+  return clean && clean.length <= 90 ? clean : fallback;
+}
+
+function formatBytes(bytes) {
+  if (bytes < 1024) return `${bytes} bytes`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function canPreviewStandaloneHtml(source, totalBlocks, language) {
+  if (totalBlocks !== 1 || language !== 'html') return false;
+  if (!/<(?:!doctype\s+html|html\b)/i.test(source)) return false;
+  if (!/<\/html\s*>\s*$/i.test(source)) return false;
+  // Only offer Run for a genuinely self-contained HTML document. Relative local
+  // assets would be missing in the isolated preview, so those stay download-only.
+  if (/<script\b[^>]*\bsrc\s*=\s*["'](?!https?:|data:|blob:|\/\/|#)/i.test(source)) return false;
+  if (/<link\b[^>]*\brel\s*=\s*["']?stylesheet\b[^>]*\bhref\s*=\s*["'](?!https?:|data:|blob:|\/\/|#)/i.test(source)) return false;
+  return true;
+}
+
+function parseFenceInfo(info, index) {
+  const parts = String(info || '').trim().split(/\s+/).filter(Boolean);
+  const first = (parts.shift() || 'text').toLowerCase();
+  const type = ARTIFACT_TYPES[first] || ARTIFACT_TYPES.text;
+  let requestedName = '';
+  const remaining = [first, ...parts].join(' ');
+  const filenameMatch = remaining.match(/(?:filename|file|title)\s*=\s*["']?([^"'\s]+)/i)
+    || remaining.match(/\b([\w.-]+\.(?:html?|css|m?js|tsx?|jsx?|py|jsonl?|md|sh|sql|ya?ml|toml|java|rs|go|c|cpp|cs|txt|svg|xml))\b/i);
+  if (filenameMatch) requestedName = filenameMatch[1];
+  const fallbackName = type.name.replace(/^(.*?)(\.[^.]+)$/, (_, base, ext) => index > 1 ? `${base}-${index}${ext}` : `${base}${ext}`);
+  return {
+    language: first,
+    extension: type.ext,
+    mime: type.mime,
+    filename: safeFilename(requestedName, fallbackName),
+  };
+}
+
+function buildArtifactCard(artifact) {
+  const lineCount = artifact.source ? artifact.source.split(/\r?\n/).length : 0;
+  const runnable = artifact.canRun;
+  return `
+    <div class="orbit-artifact-card" data-artifact-card="${esc(artifact.id)}">
+      <button type="button" class="orbit-artifact-open" data-artifact-open="${esc(artifact.id)}" aria-label="Open ${esc(artifact.filename)}">
+        <span class="orbit-artifact-file-icon" aria-hidden="true">${artifact.extension.toUpperCase().slice(0, 4)}</span>
+        <span class="orbit-artifact-meta">
+          <span class="orbit-artifact-name">${esc(artifact.filename)}</span>
+          <span class="orbit-artifact-detail">${esc(artifact.language.toUpperCase())} · ${lineCount.toLocaleString()} lines · ${formatBytes(new Blob([artifact.source]).size)}</span>
+        </span>
+        <span class="orbit-artifact-open-label">Open file <span aria-hidden="true">↗</span></span>
+      </button>
+      <div class="orbit-artifact-actions">
+        ${runnable ? `<button type="button" class="orbit-artifact-icon-btn orbit-artifact-run" data-artifact-run="${esc(artifact.id)}" aria-label="Run ${esc(artifact.filename)}" title="Run preview" aria-label="Run preview"><span aria-hidden="true">▶</span></button>` : ''}
+        <button type="button" class="orbit-artifact-icon-btn orbit-artifact-download" data-artifact-download="${esc(artifact.id)}" aria-label="Download ${esc(artifact.filename)}" title="Download"><span aria-hidden="true">↓</span></button>
+      </div>
+    </div>`;
+}
+
+function ensureArtifactDrawer() {
+  if (document.getElementById('orbitArtifactOverlay')) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'orbitArtifactOverlay';
+  overlay.className = 'orbit-artifact-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  overlay.innerHTML = `
+    <button class="orbit-artifact-scrim" type="button" data-artifact-close aria-label="Close file viewer"></button>
+    <aside class="orbit-artifact-drawer" role="dialog" aria-modal="true" aria-labelledby="orbitArtifactTitle" tabindex="-1">
+      <header class="orbit-artifact-header">
+        <div class="orbit-artifact-heading">
+          <span class="orbit-artifact-file-icon" id="orbitArtifactType">FILE</span>
+          <div class="orbit-artifact-heading-copy">
+            <h2 id="orbitArtifactTitle">Generated file</h2>
+            <p id="orbitArtifactSubtitle">Ready to inspect</p>
+          </div>
+        </div>
+        <button type="button" class="orbit-artifact-close" data-artifact-close aria-label="Close file viewer">×</button>
+      </header>
+      <div class="orbit-artifact-toolbar">
+        <div class="orbit-artifact-tabs" role="tablist" aria-label="File view">
+          <button type="button" class="active" data-artifact-tab="code" role="tab" aria-selected="true">Code</button>
+          <button type="button" data-artifact-tab="preview" role="tab" aria-selected="false" hidden>Preview</button>
+        </div>
+        <div class="orbit-artifact-toolbar-actions">
+          <button type="button" data-artifact-copy class="orbit-artifact-toolbar-btn">Copy code</button>
+          <button type="button" data-artifact-drawer-download class="orbit-artifact-toolbar-btn orbit-artifact-toolbar-primary">Download</button>
+        </div>
+      </div>
+      <div class="orbit-artifact-body">
+        <section class="orbit-artifact-code-view" data-artifact-view="code">
+          <pre class="orbit-artifact-pre"><code id="orbitArtifactCode"></code></pre>
+        </section>
+        <section class="orbit-artifact-preview-view" data-artifact-view="preview" hidden>
+          <div class="orbit-artifact-preview-note">Isolated local preview · scripts run in a sandbox</div>
+          <iframe id="orbitArtifactFrame" title="Generated HTML preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+        </section>
+      </div>
+    </aside>`;
+  document.body.appendChild(overlay);
+}
+
+function showArtifactView(view) {
+  const overlay = document.getElementById('orbitArtifactOverlay');
+  if (!overlay) return;
+  overlay.querySelectorAll('[data-artifact-tab]').forEach(tab => {
+    const active = tab.dataset.artifactTab === view;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', String(active));
+  });
+  overlay.querySelectorAll('[data-artifact-view]').forEach(panel => {
+    panel.hidden = panel.dataset.artifactView !== view;
   });
 }
 
-function md(raw) {
-  return raw
-    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
-    // Genereert een container met een ingebouwde copy button voor codeblokken
-    .replace(/```([\s\S]*?)```/g, (match, code) => {
-      return `<div class="code-block-container">
-                <button class="copy-code-btn" onclick="copyCode(this)">Copy</button>
-                <pre><code>${code}</code></pre>
-              </div>`;
-    })
+function openArtifact(id, view = 'code') {
+  const artifact = orbitArtifacts.get(id);
+  if (!artifact) return;
+  ensureArtifactDrawer();
+  const overlay = document.getElementById('orbitArtifactOverlay');
+  artifactPreviousFocus = document.activeElement;
+  activeArtifactId = id;
+  document.getElementById('orbitArtifactTitle').textContent = artifact.filename;
+  document.getElementById('orbitArtifactSubtitle').textContent = `${artifact.language.toUpperCase()} · ${artifact.source.split(/\r?\n/).length.toLocaleString()} lines · ${formatBytes(new Blob([artifact.source]).size)}`;
+  document.getElementById('orbitArtifactType').textContent = artifact.extension.toUpperCase().slice(0, 4);
+  document.getElementById('orbitArtifactCode').textContent = artifact.source;
+  const previewTab = overlay.querySelector('[data-artifact-tab="preview"]');
+  previewTab.hidden = !artifact.canRun;
+  const runButton = overlay.querySelector('[data-artifact-drawer-run]');
+  if (runButton) runButton.remove();
+  const previewFrame = document.getElementById('orbitArtifactFrame');
+  if (artifact.canRun && previewFrame) {
+    // srcdoc keeps generated HTML isolated from Orbit's authenticated origin.
+    previewFrame.srcdoc = artifact.source;
+  } else if (previewFrame) {
+    previewFrame.srcdoc = '';
+  }
+  showArtifactView(view === 'preview' && artifact.canRun ? 'preview' : 'code');
+  overlay.classList.add('open');
+  overlay.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('orbit-artifact-open');
+  overlay.querySelector('.orbit-artifact-drawer')?.focus({ preventScroll: true });
+}
+
+function closeArtifact() {
+  const overlay = document.getElementById('orbitArtifactOverlay');
+  if (!overlay) return;
+  overlay.classList.remove('open');
+  overlay.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('orbit-artifact-open');
+  const frame = document.getElementById('orbitArtifactFrame');
+  if (frame) frame.srcdoc = '';
+  activeArtifactId = null;
+  artifactPreviousFocus?.focus?.({ preventScroll: true });
+}
+
+function downloadArtifact(id) {
+  const artifact = orbitArtifacts.get(id);
+  if (!artifact) return;
+  const blob = new Blob([artifact.source], { type: `${artifact.mime};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = artifact.filename;
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function copyArtifact(id, button) {
+  const artifact = orbitArtifacts.get(id);
+  if (!artifact) return;
+  try {
+    await navigator.clipboard.writeText(artifact.source);
+  } catch (error) {
+    const area = document.createElement('textarea');
+    area.value = artifact.source;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const copied = document.execCommand('copy');
+    area.remove();
+    if (!copied) throw error;
+  }
+  if (button) {
+    const original = button.textContent;
+    button.textContent = 'Copied';
+    button.classList.add('is-copied');
+    setTimeout(() => {
+      button.textContent = original;
+      button.classList.remove('is-copied');
+    }, 1400);
+  }
+}
+
+function renderPlainMarkdown(raw) {
+  return String(raw || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/`([^`\n]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
     .replace(/\n/g, '<br>');
 }
+
+function md(raw) {
+  const source = String(raw || '');
+  const fence = /```([^\r\n`]*)\r?\n([\s\S]*?)(```|$)/g;
+  const found = [...source.matchAll(fence)];
+
+  // Some coding models omit markdown fences around a complete HTML document.
+  // Detect only a full document (not an incidental HTML snippet) and present it
+  // as a file card instead of dumping the source into the chat transcript.
+  if (!found.length) {
+    const rawHtml = /(^|\n)(\s*(?:<!doctype\s+html|<html\b)[\s\S]*)$/i.exec(source);
+    if (rawHtml) {
+      const prefix = source.slice(0, rawHtml.index).trim();
+      const htmlSource = rawHtml[2].replace(/^\s+/, '').replace(/\s+$/, '');
+      if (prefix.length <= 420) {
+        const info = parseFenceInfo('html', 1);
+        const artifact = {
+          id: artifactId(), filename: 'index.html', extension: 'html',
+          language: 'html', mime: 'text/html', source: htmlSource, complete: /<\/html\s*>\s*$/i.test(htmlSource), canRun: false
+        };
+        artifact.canRun = artifact.complete && canPreviewStandaloneHtml(artifact.source, 1, 'html');
+        orbitArtifacts.set(artifact.id, artifact);
+        return `${renderPlainMarkdown(prefix)}${prefix ? '<br>' : ''}${buildArtifactCard(artifact)}`;
+      }
+    }
+    return renderPlainMarkdown(source);
+  }
+
+  const blocks = found.map((match, index) => {
+    const prefix = source.slice(0, match.index);
+    const headingMatch = prefix.match(/(?:^|\n)\s{0,3}#{1,4}\s+`?([\w.-]+\.(?:html?|css|m?js|tsx?|jsx?|py|jsonl?|md|sh|sql|ya?ml|toml|java|rs|go|c|cpp|cs|txt|svg|xml))`?\s*$/i);
+    const info = parseFenceInfo(match[1], index + 1);
+    if (headingMatch) info.filename = safeFilename(headingMatch[1], info.filename);
+    // Remove only the fence's final delimiter newline. All inner line breaks,
+    // tabs and indentation remain byte-for-byte as generated.
+    const code = match[2].replace(/\r?\n$/, '');
+    const artifact = {
+      id: artifactId(),
+      filename: info.filename,
+      extension: info.extension,
+      language: info.language,
+      mime: info.mime,
+      source: code,
+      canRun: false,
+    };
+    return { match, artifact };
+  });
+
+  const htmlCanRun = blocks.length === 1 && canPreviewStandaloneHtml(
+    blocks[0].artifact.source,
+    blocks.length,
+    blocks[0].artifact.language
+  );
+  if (htmlCanRun) blocks[0].artifact.canRun = true;
+
+  let output = '';
+  let cursor = 0;
+  for (const block of blocks) {
+    const start = block.match.index;
+    output += renderPlainMarkdown(source.slice(cursor, start));
+    orbitArtifacts.set(block.artifact.id, block.artifact);
+    output += buildArtifactCard(block.artifact);
+    cursor = start + block.match[0].length;
+  }
+  output += renderPlainMarkdown(source.slice(cursor));
+  return output;
+}
+
+// One delegated handler keeps file controls cheap even when a chat contains
+// many artifacts. Download/run controls are handled before the open-card action.
+document.addEventListener('click', event => {
+  const download = event.target.closest('[data-artifact-download], [data-artifact-drawer-download]');
+  if (download) {
+    event.preventDefault();
+    event.stopPropagation();
+    const id = download.dataset.artifactDownload || activeArtifactId;
+    downloadArtifact(id);
+    return;
+  }
+  const run = event.target.closest('[data-artifact-run]');
+  if (run) {
+    event.preventDefault();
+    event.stopPropagation();
+    openArtifact(run.dataset.artifactRun, 'preview');
+    return;
+  }
+  const open = event.target.closest('[data-artifact-open]');
+  if (open) {
+    event.preventDefault();
+    openArtifact(open.dataset.artifactOpen, 'code');
+    return;
+  }
+  const copy = event.target.closest('[data-artifact-copy]');
+  if (copy && activeArtifactId) {
+    event.preventDefault();
+    copyArtifact(activeArtifactId, copy).catch(error => toast(`Could not copy code: ${error.message}`, true));
+    return;
+  }
+  const close = event.target.closest('[data-artifact-close]');
+  if (close) { closeArtifact(); return; }
+  const tab = event.target.closest('[data-artifact-tab]');
+  if (tab && tab.dataset.artifactTab === 'preview' && activeArtifactId) {
+    showArtifactView('preview');
+    return;
+  }
+  if (tab && tab.dataset.artifactTab === 'code') showArtifactView('code');
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.getElementById('orbitArtifactOverlay')?.classList.contains('open')) {
+    closeArtifact();
+  }
+});
+
 function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function scrollBottom() {
   const el = document.getElementById('messagesArea');
@@ -443,48 +782,262 @@ async function createChat() {
 }
 
 // ── SEND ──────────────────────────────────────────────────────
-document.getElementById('sendBtn').onclick = send;
+document.getElementById('sendBtn').onclick = () => {
+  if (isBusy) stopGeneration();
+  else send();
+};
+
+const SEND_ICON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M22 2L11 13M22 2L15 22l-4-9-9-4 20-7z"/></svg>`;
+const STOP_ICON = `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>`;
+
+function refreshComposerButton() {
+  const button = document.getElementById('sendBtn');
+  const input = document.getElementById('msgInput');
+  if (!button || !input) return;
+  button.innerHTML = isBusy ? STOP_ICON : SEND_ICON;
+  button.classList.toggle('is-stop', isBusy);
+  button.setAttribute('aria-label', isBusy ? 'Stop generating' : 'Send');
+  button.title = isBusy ? 'Stop generating' : 'Send message';
+  button.disabled = !isBusy && !input.value.trim();
+}
+
+async function requestOrbitJobCancel(jobId) {
+  if (!jobId) return;
+  const response = await fetch(`${BACKEND}/jobs/${encodeURIComponent(jobId)}/cancel`, {
+    method: 'POST',
+    cache: 'no-store',
+    headers: { 'Content-Type': 'application/json' }
+  });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`Stop request failed (${response.status})`);
+  }
+  return response.ok ? response.json() : null;
+}
+
+async function stopGeneration() {
+  const control = activeJobControl;
+  if (!isBusy || !control || control.stopRequested) return;
+  control.stopRequested = true;
+  if (control.pending) {
+    control.pending.stopRequested = true;
+    writePendingJob(control.pending);
+  }
+  refreshComposerButton();
+  if (!control.pending?.jobId) {
+    toast('Stopping as soon as the request is accepted…');
+    return;
+  }
+  try {
+    await requestOrbitJobCancel(control.pending.jobId);
+    toast('Orbit is stopping. Keeping any text already generated.');
+  } catch (error) {
+    console.error('Orbit cancellation request failed:', error);
+    toast('Could not send the stop request. Check your connection and try again.', true);
+  }
+}
 document.getElementById('msgInput').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
 });
 document.getElementById('msgInput').addEventListener('input', function () {
   this.style.height = 'auto';
   this.style.height = Math.min(this.scrollHeight, 160) + 'px';
-  document.getElementById('sendBtn').disabled = !this.value.trim() || isBusy;
+  refreshComposerButton();
 });
 
+function readPendingJob() {
+  try { return JSON.parse(localStorage.getItem(PENDING_JOB_KEY) || 'null'); }
+  catch { return null; }
+}
+
+function writePendingJob(job) {
+  try { localStorage.setItem(PENDING_JOB_KEY, JSON.stringify(job)); }
+  catch (error) { console.warn('Could not persist Orbit job state:', error); }
+}
+
+function clearPendingJob(jobId) {
+  const current = readPendingJob();
+  if (!jobId || current?.jobId === jobId) {
+    try { localStorage.removeItem(PENDING_JOB_KEY); } catch {}
+  }
+}
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function createOrbitJob(payload) {
+  const response = await fetch(`${BACKEND}/jobs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Orbit server returned ${response.status}`);
+  return response.json();
+}
+
+async function followOrbitJob(pending, smooth, onReady = () => {}) {
+  let retryDelay = 900;
+  let recreated = false;
+
+  while (true) {
+    let response;
+    try {
+      response = await fetch(
+        `${BACKEND}/jobs/${encodeURIComponent(pending.jobId)}?after=${pending.lastSeq || 0}`,
+        { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } }
+      );
+    } catch (error) {
+      // A suspended phone or temporary network loss does not cancel server generation.
+      await wait(retryDelay);
+      retryDelay = Math.min(5000, Math.round(retryDelay * 1.5));
+      continue;
+    }
+
+    if (response.status === 404 && !recreated && pending.payload) {
+      // The Space may have restarted without a persistent volume. Re-submit the
+      // saved request with the same client UUID rather than losing the in-progress turn.
+      try {
+        const created = await createOrbitJob(pending.payload);
+        pending.jobId = created.job_id || pending.jobId;
+        pending.lastSeq = 0;
+        recreated = true;
+        writePendingJob(pending);
+        continue;
+      } catch (error) {
+        await wait(retryDelay);
+        retryDelay = Math.min(5000, Math.round(retryDelay * 1.5));
+        continue;
+      }
+    }
+    if (!response.ok) {
+      await wait(retryDelay);
+      retryDelay = Math.min(5000, Math.round(retryDelay * 1.5));
+      continue;
+    }
+
+    const data = await response.json();
+    retryDelay = 900;
+
+    for (const event of (data.events || [])) {
+      pending.lastSeq = Math.max(pending.lastSeq || 0, event.seq || 0);
+      if (event.ready) onReady();
+      if (typeof event.t === 'string' && event.t) smooth?.push(event.t.replace(/<\/?denk>/g, ''));
+      writePendingJob(pending);
+    }
+
+    if (data.status === 'completed') {
+      return { response: data.response || '', jobId: pending.jobId, cancelled: false };
+    }
+
+    if (data.status === 'cancelled') {
+      return { response: data.response || '', jobId: pending.jobId, cancelled: true };
+    }
+
+    if (data.status === 'interrupted') {
+      pending.lastSeq = data.last_seq || pending.lastSeq || 0;
+      writePendingJob(pending);
+      smooth?.reset?.();
+      try {
+        await fetch(`${BACKEND}/jobs/${encodeURIComponent(pending.jobId)}/resume`, {
+          method: 'POST', cache: 'no-store'
+        });
+      } catch {}
+    } else if (data.status === 'failed') {
+      throw new Error(data.error || 'Orbit could not complete this response.');
+    }
+
+    // Timers are throttled by mobile browsers while the screen is off. When the
+    // page becomes active again, polling resumes from the last saved event number.
+    await wait(document.hidden ? 2500 : JOB_POLL_INTERVAL);
+  }
+}
+
+async function saveOrbitJobReply(uid, sid, jobId, reply) {
+  const messageId = `orbitjob_${jobId}`;
+  await db.collection(`users/${uid}/sessions/${sid}/messages`).doc(messageId).set({
+    role: 'assistant',
+    content: reply,
+    timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+    generationJobId: jobId,
+  }, { merge: true });
+}
+
+async function resumePendingJob() {
+  const pending = readPendingJob();
+  if (!pending || !user || pending.uid !== user.uid || isBusy) return;
+  if (!pending.sid || !pending.jobId || !pending.payload) return;
+  if (!sessions.some(session => session.id === pending.sid)) return;
+
+  isBusy = true;
+  activeJobControl = { pending, stopRequested: false };
+  refreshComposerButton();
+  if (activeSid !== pending.sid) pickSession(pending.sid);
+  if (!document.getElementById('typing')) showTyping();
+  const smooth = smoothText(pending.sid);
+
+  try {
+    const result = await followOrbitJob(pending, smooth, () => {
+      document.getElementById('wakeNote')?.remove();
+    });
+    await smooth.finish();
+    if (result.response) {
+      await saveOrbitJobReply(pending.uid, pending.sid, result.jobId, result.response);
+    }
+    clearPendingJob(result.jobId);
+    toast(result.cancelled ? 'Generation stopped.' : 'Your Orbit response has finished.');
+  } catch (error) {
+    console.error('Could not resume Orbit generation:', error);
+    toast('Orbit is still working, but the connection could not be restored. Reopen this chat to retry.', true);
+  } finally {
+    hideTyping();
+    isBusy = false;
+    activeJobControl = null;
+    refreshComposerButton();
+  }
+}
+
 async function send() {
-  const inp  = document.getElementById('msgInput');
+  const inp = document.getElementById('msgInput');
   const text = inp.value.trim();
   if (!text || isBusy) return;
 
   if (!activeSid) await createChat();
   if (!activeSid) return;
 
-  inp.value = ''; inp.style.height = 'auto';
-  document.getElementById('sendBtn').disabled = true;
+  inp.value = '';
+  inp.style.height = 'auto';
   isBusy = true;
+  const control = { pending: null, stopRequested: false };
+  activeJobControl = control;
+  refreshComposerButton();
 
   const uid = user.uid;
   const sid = activeSid;
+  let pending = null;
+  let wakeTimer = null;
+  let reply = '';
 
   try {
-    // Memory: earlier messages of this chat (read before saving the new one)
-    const past = await db.collection(`users/${uid}/sessions/${sid}/messages`).orderBy('timestamp').get();
-    const history = past.docs.map(d => d.data())
-      .filter(m => m.content && !m.content.startsWith('⚠️'))
-      .map(m => ({ role: m.role, content: m.content.replace(/<denk>[\s\S]*?<\/denk>/g, '').trim() }));
+    const past = await db.collection(`users/${uid}/sessions/${sid}/messages`)
+      .orderBy('timestamp').get();
+    const history = past.docs.map(doc => doc.data())
+      .filter(message => message.content && !message.content.startsWith('⚠️'))
+      .map(message => ({
+        role: message.role,
+        content: message.content.replace(/<denk>[\s\S]*?<\/denk>/g, '').trim()
+      }));
 
-    // Save the user message to Firestore
     await db.collection(`users/${uid}/sessions/${sid}/messages`).add({
-      role: 'user', content: text,
+      role: 'user',
+      content: text,
       timestamp: firebase.firestore.FieldValue.serverTimestamp(),
     });
 
-    // Auto-name the chat on first message
-    const s = sessions.find(x => x.id === sid);
-    const nameUpdate = (s?.name === 'New Chat')
-      ? { name: text.slice(0, 45) + (text.length > 45 ? '…' : ''), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }
+    const session = sessions.find(item => item.id === sid);
+    const nameUpdate = (session?.name === 'New Chat')
+      ? {
+          name: text.slice(0, 45) + (text.length > 45 ? '…' : ''),
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        }
       : { updatedAt: firebase.firestore.FieldValue.serverTimestamp() };
     await db.doc(`users/${uid}/sessions/${sid}`).update(nameUpdate);
     if (nameUpdate.name) document.getElementById('currentChatName').textContent = nameUpdate.name;
@@ -492,82 +1045,88 @@ async function send() {
     document.getElementById('emptyState').classList.add('hidden');
     showTyping();
 
-    let reply = '';
-    // No text after 6 seconds: say which model is waking up
     const wakeName = `Orbit SpaceStar ${selectedModel}`;
-    const wakeTimer = setTimeout(() => {
+    wakeTimer = setTimeout(() => {
       const dots = document.querySelector('#typing .typing');
-      if (dots && sid === activeSid) dots.insertAdjacentHTML('afterend', `<div id="wakeNote">${wakeName} is waking up...</div>`);
+      if (dots && sid === activeSid && !document.getElementById('wakeNote')) {
+        dots.insertAdjacentHTML('afterend', `<div id="wakeNote">${esc(wakeName)} is waking up...</div>`);
+      }
     }, 6000);
 
-    try {
-      const ctrl = new AbortController();
-      const t    = null; // no time limit
-      const res  = await fetch(`${BACKEND}/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        // Pass the prompt and model version to the backend
-        body: JSON.stringify({ prompt: text, version: selectedModel, effort: document.getElementById('effortSelect').value, history, stream: true, today: new Date().toString() }),
-        signal: ctrl.signal,
-      });
-      clearTimeout(t);
-      if (!res.ok) throw new Error(`Server returned ${res.status}`);
+    const payload = {
+      prompt: text,
+      version: selectedModel,
+      effort: document.getElementById('effortSelect').value,
+      history,
+      stream: true,
+      today: new Date().toString(),
+    };
 
-      // ── LIVE RESPONSE ─────────────────────────────────────
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '', data = null;
-      const smooth = smoothText(sid);
-      const handle = line => {
-        if (!line.trim()) return;           // keep-alive
-        const msg = JSON.parse(line);
-        if (msg.ready) {                    // model is awake
-          clearTimeout(wakeTimer);
-          document.getElementById('wakeNote')?.remove();
-        }
-        else if (msg.done) data = msg.done;
-        else if (msg.response !== undefined) data = msg; // older server
-        else {
-          smooth.push(msg.t.replace(/<\/?denk>/g, ''));
-        }
-      };
-      while (true) {
-        const { value, done } = await reader.read();
-        buffer += decoder.decode(value, { stream: !done });
-        const lines = buffer.split('\n');
-        buffer = done ? '' : lines.pop();
-        lines.forEach(handle);
-        if (done) break;
-      }
-      if (!data) throw new Error('The answer was cut off');
-      await smooth.finish();
-      reply = (data.response || '')
-        .replace(/<\|(?:end|user|assistant|thought)\|>/g, '')
-        .trim();
-      // ──────────────────────────────────────────────────────
-
-    } catch (err) {
-      reply = err.name === 'AbortError'
-        ? '⚠️ Orbit is taking a while to wake up. Please try again in a moment.'
-        : `⚠️ Could not reach the Orbit server: ${err.message}`;
+    const clientJobId = (window.crypto?.randomUUID)
+      ? window.crypto.randomUUID()
+      : `orbit-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    payload.client_job_id = clientJobId;
+    pending = {
+      jobId: clientJobId,
+      uid,
+      sid,
+      prompt: text,
+      model: selectedModel,
+      payload,
+      lastSeq: 0,
+      startedAt: Date.now(),
+    };
+    // Persist the client-generated job ID before the POST, so a dropped response
+    // can still be recovered by asking the server for this exact job.
+    writePendingJob(pending);
+    control.pending = pending;
+    const created = await createOrbitJob(payload);
+    pending.jobId = created.job_id || clientJobId;
+    writePendingJob(pending);
+    if (control.stopRequested) {
+      pending.stopRequested = true;
+      writePendingJob(pending);
+      await requestOrbitJobCancel(pending.jobId);
     }
 
-    clearTimeout(wakeTimer);
-
-    // Remove the streaming bubble, then persist the full reply to Firestore
-    hideTyping();
-
-    await db.collection(`users/${uid}/sessions/${sid}/messages`).add({
-      role: 'assistant', content: reply,
-      timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+    const smooth = smoothText(sid);
+    const result = await followOrbitJob(pending, smooth, () => {
+      clearTimeout(wakeTimer);
+      document.getElementById('wakeNote')?.remove();
     });
+    clearTimeout(wakeTimer);
+    await smooth.finish();
 
-  } catch (e) {
+    reply = (result.response || '')
+      .replace(/<\|(?:end|user|assistant|thought)\|>/g, '')
+      .trim();
+    if (reply) await saveOrbitJobReply(uid, sid, result.jobId, reply);
+    clearPendingJob(result.jobId);
+    if (result.cancelled) toast('Generation stopped.');
+  } catch (error) {
+    clearTimeout(wakeTimer);
+    reply = `⚠️ Could not complete the Orbit request: ${error.message}`;
     hideTyping();
-    toast('Error: ' + e.message, true);
+    // If a job ID was already saved, retain it and automatically reconnect.
+    if (pending) {
+      toast('Connection interrupted. Reconnecting to Orbit…', true);
+      setTimeout(() => {
+        if (!resumeJobPromise) {
+          resumeJobPromise = resumePendingJob().finally(() => { resumeJobPromise = null; });
+        }
+      }, 1200);
+    } else {
+      await db.collection(`users/${uid}/sessions/${sid}/messages`).add({
+        role: 'assistant', content: reply,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+    }
   } finally {
+    clearTimeout(wakeTimer);
+    hideTyping();
     isBusy = false;
-    inp.dispatchEvent(new Event('input'));
+    if (activeJobControl === control) activeJobControl = null;
+    refreshComposerButton();
   }
 }
 
@@ -688,28 +1247,171 @@ function toast(msg, isErr = false) {
 })();
 
 // ── SMOOTH TEXT ───────────────────────────────────────────────
-// Reveals incoming text a few letters at a time, fading each piece in.
+// Stream prose in small batches. Fenced code and raw full HTML documents are
+// represented by a compact status row, so thousands of code lines never cause
+// continuous layout/paint work in the conversation view.
 function smoothText(sid) {
-  let pending = '', timer = null, started = false, done = null;
-  const stop = () => { clearInterval(timer); timer = null; if (done) done(); };
-  const tick = () => {
-    const bubble = document.querySelector('#typing .msg-bubble');
-    if (!bubble || sid !== activeSid || document.hidden) { if (done) return stop(); if (!bubble || sid !== activeSid) return; }
-    if (!pending) return stop();
-    if (!started) { bubble.textContent = ''; bubble.style.whiteSpace = 'pre-wrap'; started = true; }
-    const n = Math.max(1, Math.ceil(pending.length / 25));
-    const piece = document.createElement('span');
-    piece.className = 'fade-in';
-    piece.textContent = pending.slice(0, n);
-    pending = pending.slice(n);
-    bubble.appendChild(piece);
-    scrollBottom();
-  };
+  let pending = '';
+  let lineBuffer = '';
+  let timer = null;
+  let textNode = null;
+  let statusNode = null;
+  let inFence = false;
+  let inRawHtml = false;
+  let visibleChars = 0;
+  let finished = false;
+  let finishResolve = null;
+  let fileCount = 0;
+  const bubble = () => document.querySelector('#typing .msg-bubble');
+
+  function ensureNodes(target) {
+    if (!textNode) {
+      target.textContent = '';
+      target.style.whiteSpace = 'pre-wrap';
+      textNode = document.createTextNode('');
+      target.appendChild(textNode);
+    }
+  }
+
+  function appendVisible(text, target) {
+    if (!text) return;
+    ensureNodes(target);
+    textNode.appendData(text);
+    visibleChars += text.length;
+  }
+
+  function showFileStatus(target, info) {
+    ensureNodes(target);
+    if (!statusNode) {
+      statusNode = document.createElement('div');
+      statusNode.className = 'orbit-stream-file-status';
+      statusNode.setAttribute('role', 'status');
+      target.appendChild(statusNode);
+    }
+    fileCount += 1;
+    const filename = parseFenceInfo(info || 'text', fileCount).filename;
+    statusNode.textContent = `Creating ${filename}…`;
+  }
+
+  function processLine(line, target) {
+    const plainLine = line.replace(/\r?\n$/, '');
+
+    if (inFence) {
+      if (/^\s{0,3}```\s*$/.test(plainLine)) {
+        inFence = false;
+        if (statusNode) statusNode.textContent = 'File generated · preparing preview';
+      }
+      return;
+    }
+
+    if (inRawHtml) {
+      if (/<\/html\s*>/i.test(plainLine)) {
+        inRawHtml = false;
+        if (statusNode) statusNode.textContent = 'File generated · preparing preview';
+      }
+      return;
+    }
+
+    const opener = plainLine.match(/^\s{0,3}```([^`]*)$/);
+    if (opener) {
+      inFence = true;
+      showFileStatus(target, opener[1] || 'text');
+      return;
+    }
+
+    // Also recognize an unfenced standalone HTML response. Only activate near
+    // the beginning of a response to avoid hiding ordinary prose containing tags.
+    if (visibleChars < 420 && /^\s*(?:<!doctype\s+html|<html\b)/i.test(plainLine)) {
+      inRawHtml = true;
+      showFileStatus(target, 'html');
+      if (/<\/html\s*>/i.test(plainLine)) {
+        inRawHtml = false;
+        statusNode.textContent = 'File generated · preparing preview';
+      }
+      return;
+    }
+
+    appendVisible(line, target);
+  }
+
+  function processPending(target, final = false) {
+    let newline;
+    while ((newline = lineBuffer.indexOf('\n')) !== -1) {
+      const line = lineBuffer.slice(0, newline + 1);
+      lineBuffer = lineBuffer.slice(newline + 1);
+      processLine(line, target);
+    }
+    if (lineBuffer && !inFence && !inRawHtml) {
+      const candidate = /^\s{0,3}`{1,2}$/.test(lineBuffer);
+      if (!candidate) {
+        // If a line is the beginning of a raw HTML document, hold it until the
+        // newline arrives so it can be recognized without rendering its source.
+        const rawStart = /^\s*(?:<!doctype\s+html|<html\b)/i.test(lineBuffer);
+        if (!rawStart) {
+          appendVisible(lineBuffer, target);
+          lineBuffer = '';
+        }
+      }
+    }
+    if (final && lineBuffer) {
+      processLine(lineBuffer, target);
+      lineBuffer = '';
+    }
+  }
+
+  function flush() {
+    timer = null;
+    const target = bubble();
+    if (!target || sid !== activeSid) {
+      if (finishResolve) { finished = true; finishResolve(); finishResolve = null; }
+      return;
+    }
+    if (pending) {
+      lineBuffer += pending;
+      pending = '';
+      processPending(target, finished);
+      if (!document.hidden) scrollBottom();
+    } else if (finished) {
+      processPending(target, true);
+    }
+    if (finished && finishResolve) {
+      finishResolve();
+      finishResolve = null;
+    }
+  }
+
+  function schedule() {
+    if (timer || finished) return;
+    timer = setTimeout(flush, 75);
+  }
+
   return {
-    push(text) { pending += text; if (!timer) timer = setInterval(tick, 30); },
+    push(text) {
+      if (finished || !text) return;
+      pending += text;
+      schedule();
+    },
+    reset() {
+      pending = '';
+      lineBuffer = '';
+      inFence = false;
+      inRawHtml = false;
+      visibleChars = 0;
+      textNode = null;
+      statusNode = null;
+      fileCount = 0;
+      const target = bubble();
+      if (target) target.textContent = '';
+    },
     finish() {
-      if (!timer || document.hidden) { stop(); return Promise.resolve(); }
-      return new Promise(resolve => { done = resolve; });
+      finished = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+      flush();
+      if ((inFence || inRawHtml) && statusNode) {
+        statusNode.textContent = 'Partial file · available to download';
+      }
+      if (!finishResolve) return Promise.resolve();
+      return new Promise(resolve => { finishResolve = resolve; });
     },
   };
 }
@@ -762,3 +1464,12 @@ function smoothText(sid) {
     }
   };
 })();
+
+
+// A mobile browser may suspend this page while the screen is locked. The server
+// keeps the generation job; once the page is visible again, resume polling promptly.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && user && !isBusy && !resumeJobPromise && readPendingJob()) {
+    resumeJobPromise = resumePendingJob().finally(() => { resumeJobPromise = null; });
+  }
+});
