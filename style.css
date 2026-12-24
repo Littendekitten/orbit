@@ -578,3 +578,9 @@ button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px s
 .input-wrap #sendBtn { border-radius: 50%; }
 
 #effortSelect { font: inherit; font-size: 12.5px; color: var(--accent-lt); background: var(--card); border: 1px solid var(--border-hi); border-radius: 100px; padding: 6px 10px; cursor: pointer; }
+
+/* ─── SMOOTH INCOMING TEXT ─── */
+.fade-in { animation: textIn .45s ease-out both; }
+@keyframes textIn { from { opacity: 0; } to { opacity: 1; } }
+
+#micBtn { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border-hi); background: var(--card); cursor: pointer; }

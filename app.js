@@ -475,7 +475,7 @@ async function send() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // Pass the prompt and model version to the backend
-        body: JSON.stringify({ prompt: text, version: selectedModel, effort: document.getElementById('effortSelect').value, history, stream: true }),
+        body: JSON.stringify({ prompt: text, version: selectedModel, effort: document.getElementById('effortSelect').value, history, stream: true, today: new Date().toString() }),
         signal: ctrl.signal,
       });
       clearTimeout(t);
@@ -484,7 +484,8 @@ async function send() {
       // ── LIVE RESPONSE ─────────────────────────────────────
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let buffer = '', live = '', data = null;
+      let buffer = '', data = null;
+      const smooth = smoothText(sid);
       const handle = line => {
         if (!line.trim()) return;           // keep-alive
         const msg = JSON.parse(line);
@@ -495,13 +496,7 @@ async function send() {
         else if (msg.done) data = msg.done;
         else if (msg.response !== undefined) data = msg; // older server
         else {
-          live += msg.t;
-          const bubble = document.querySelector('#typing .msg-bubble');
-          if (bubble && sid === activeSid) {
-            bubble.style.whiteSpace = 'pre-wrap';
-            bubble.textContent = live.replace(/<\/?denk>/g, '');
-            scrollBottom();
-          }
+          smooth.push(msg.t.replace(/<\/?denk>/g, ''));
         }
       };
       while (true) {
@@ -513,6 +508,7 @@ async function send() {
         if (done) break;
       }
       if (!data) throw new Error('The answer was cut off');
+      await smooth.finish();
       reply = (data.response || '')
         .replace(/<\|(?:end|user|assistant|thought)\|>/g, '')
         .trim();
@@ -656,4 +652,73 @@ function toast(msg, isErr = false) {
     box.appendChild(b);
   }
   empty.appendChild(box);
+})();
+
+// ── SMOOTH TEXT ───────────────────────────────────────────────
+// Reveals incoming text a few letters at a time, fading each piece in.
+function smoothText(sid) {
+  let pending = '', timer = null, started = false, done = null;
+  const stop = () => { clearInterval(timer); timer = null; if (done) done(); };
+  const tick = () => {
+    const bubble = document.querySelector('#typing .msg-bubble');
+    if (!bubble || sid !== activeSid || document.hidden) { if (done) return stop(); if (!bubble || sid !== activeSid) return; }
+    if (!pending) return stop();
+    if (!started) { bubble.textContent = ''; bubble.style.whiteSpace = 'pre-wrap'; started = true; }
+    const n = Math.max(1, Math.ceil(pending.length / 25));
+    const piece = document.createElement('span');
+    piece.className = 'fade-in';
+    piece.textContent = pending.slice(0, n);
+    pending = pending.slice(n);
+    bubble.appendChild(piece);
+    scrollBottom();
+  };
+  return {
+    push(text) { pending += text; if (!timer) timer = setInterval(tick, 30); },
+    finish() {
+      if (!timer || document.hidden) { stop(); return Promise.resolve(); }
+      return new Promise(resolve => { done = resolve; });
+    },
+  };
+}
+
+// ── SPEECH TO TEXT ────────────────────────────────────────────
+// Click to talk, click again to stop. Nothing is sent automatically.
+(() => {
+  const mic = document.getElementById('micBtn');
+  const inp = document.getElementById('msgInput');
+  let recorder = null, live = null;
+  const show = text => { inp.value = text; inp.dispatchEvent(new Event('input')); };
+
+  mic.onclick = async () => {
+    if (recorder) { recorder.stop(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch { mic.textContent = '🚫'; mic.title = 'Allow the microphone in your browser'; return; }
+    const before = inp.value.trim() ? inp.value.trim() + ' ' : '';
+    const chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = async () => {
+      live?.abort(); live = null; recorder = null;
+      stream.getTracks().forEach(t => t.stop());
+      mic.textContent = '⏳'; mic.disabled = true;
+      try {
+        const res = await fetch(`${BACKEND}/transcribe`, { method: 'POST', body: new Blob(chunks) });
+        const data = await res.json();
+        if (data.text) show(before + data.text);   // accurate text replaces the preview
+        else mic.title = data.error || 'Nothing heard';
+      } catch { mic.title = 'Speech server not reachable'; }
+      mic.textContent = '🎤'; mic.disabled = false; inp.focus();
+    };
+    recorder.start();
+    mic.textContent = '⏹';
+    // Rough live preview, if the browser supports it
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (Rec) {
+      live = new Rec();
+      live.continuous = true; live.interimResults = true; live.lang = navigator.language || 'en-US';
+      live.onresult = e => show(before + [...e.results].map(r => r[0].transcript).join(''));
+      live.start();
+    }
+  };
 })();
