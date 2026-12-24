@@ -465,7 +465,7 @@ async function send() {
     const wakeName = `Orbit SpaceStar ${selectedModel}`;
     const wakeTimer = setTimeout(() => {
       const dots = document.querySelector('#typing .typing');
-      if (dots && sid === activeSid) dots.insertAdjacentHTML('afterend', `<div>${wakeName} is waking up...</div>`);
+      if (dots && sid === activeSid) dots.insertAdjacentHTML('afterend', `<div id="wakeNote">${wakeName} is waking up...</div>`);
     }, 6000);
 
     try {
@@ -488,7 +488,11 @@ async function send() {
       const handle = line => {
         if (!line.trim()) return;           // keep-alive
         const msg = JSON.parse(line);
-        if (msg.done) data = msg.done;
+        if (msg.ready) {                    // model is awake
+          clearTimeout(wakeTimer);
+          document.getElementById('wakeNote')?.remove();
+        }
+        else if (msg.done) data = msg.done;
         else if (msg.response !== undefined) data = msg; // older server
         else {
           live += msg.t;
