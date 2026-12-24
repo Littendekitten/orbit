@@ -85,13 +85,21 @@ document.getElementById('modelSelect').onchange = function() {
 
 // ── STARS ─────────────────────────────────────────────────────
 ;(function stars() {
-  const cv  = document.getElementById('stars');
-  const ctx = cv.getContext('2d');
-  let S = [];
+  const cv = document.getElementById('stars');
+  const ctx = cv?.getContext?.('2d');
+  if (!cv || !ctx) return;
 
-  function resize() { cv.width = innerWidth; cv.height = innerHeight; }
-  function make(n) {
-    S = Array.from({ length: n }, () => ({
+  let stars = [];
+  let frame = 0;
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  function resize() {
+    cv.width = window.innerWidth;
+    cv.height = window.innerHeight;
+  }
+
+  function make(count) {
+    stars = Array.from({ length: count }, () => ({
       x: Math.random() * cv.width,
       y: Math.random() * cv.height,
       r: Math.random() * 1.1 + 0.2,
@@ -100,18 +108,39 @@ document.getElementById('modelSelect').onchange = function() {
       ph: Math.random() * Math.PI * 2,
     }));
   }
-  function draw(t) {
+
+  function paint(time) {
     ctx.clearRect(0, 0, cv.width, cv.height);
-    for (const s of S) {
+    for (const star of stars) {
       ctx.beginPath();
-      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(190,185,255,${s.a * (0.45 + 0.55 * Math.sin(t * s.sp + s.ph))})`;
+      ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(190,185,255,${star.a * (0.45 + 0.55 * Math.sin(time * star.sp + star.ph))})`;
       ctx.fill();
     }
-    requestAnimationFrame(draw);
   }
-  resize(); make(160); requestAnimationFrame(draw);
-  window.addEventListener('resize', () => { resize(); make(160); });
+
+  function animate(time) {
+    paint(time);
+    if (!motionQuery.matches) frame = requestAnimationFrame(animate);
+  }
+
+  function applyMotionPreference() {
+    cancelAnimationFrame(frame);
+    if (motionQuery.matches) paint(0);
+    else frame = requestAnimationFrame(animate);
+  }
+
+  resize();
+  make(160);
+  applyMotionPreference();
+  window.addEventListener('resize', () => {
+    resize();
+    make(160);
+    applyMotionPreference();
+  }, { passive: true });
+
+  if (motionQuery.addEventListener) motionQuery.addEventListener('change', applyMotionPreference);
+  else if (motionQuery.addListener) motionQuery.addListener(applyMotionPreference);
 })();
 
 // ── AUTH ──────────────────────────────────────────────────────
@@ -303,7 +332,7 @@ function buildThinkBlock(rawContent) {
 
   return `
     <div class="think-wrap" id="${id}">
-      <button class="think-toggle" onclick="toggleThink('${id}')">
+      <button class="think-toggle" aria-expanded="false" onclick="toggleThink('${id}')">
         <span class="think-icon">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 2a7 7 0 017 7c0 2.6-1.4 4.9-3.5 6.2L15 17H9l-.5-1.8C6.4 13.9 5 11.6 5 9a7 7 0 017-7z"/>
@@ -322,7 +351,10 @@ function buildThinkBlock(rawContent) {
 }
 
 function toggleThink(id) {
-  document.getElementById(id)?.classList.toggle('is-open');
+  const wrap = document.getElementById(id);
+  if (!wrap) return;
+  const isOpen = wrap.classList.toggle('is-open');
+  wrap.querySelector('.think-toggle')?.setAttribute('aria-expanded', String(isOpen));
 }
 
 function buildMsg(id, data) {
@@ -355,8 +387,8 @@ function buildMsg(id, data) {
 
 // Globale kopieer-functie voor codeblokken
 function copyCode(btn) {
-  const container = btn.closest('.code-block-container');
-  const codeEl = container.querySelector('code');
+  const container = btn?.closest?.('.code-block-container');
+  const codeEl = container?.querySelector('code');
   if (!codeEl) return;
   
   const text = codeEl.textContent;
@@ -392,7 +424,7 @@ function md(raw) {
 function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function scrollBottom() {
   const el = document.getElementById('messagesArea');
-  el.scrollTop = el.scrollHeight;
+  if (el) el.scrollTop = el.scrollHeight;
 }
 
 // ── NEW CHAT ──────────────────────────────────────────────────
@@ -621,13 +653,14 @@ document.getElementById('deleteConfirmBtn').onclick = async () => {
 };
 
 // ── OVERLAYS ──────────────────────────────────────────────────
-function openOverlay(id)  { document.getElementById(id).classList.add('open'); }
-function closeOverlay(id) { document.getElementById(id).classList.remove('open'); }
+function openOverlay(id)  { document.getElementById(id)?.classList.add('open'); }
+function closeOverlay(id) { document.getElementById(id)?.classList.remove('open'); }
 
 // ── TOAST ─────────────────────────────────────────────────────
 let toastTimer;
 function toast(msg, isErr = false) {
   const el = document.getElementById('toast');
+  if (!el) return;
   el.textContent = msg;
   el.className   = 'show' + (isErr ? ' err' : '');
   clearTimeout(toastTimer);
@@ -689,8 +722,15 @@ function smoothText(sid) {
   let recorder = null, live = null;
   const show = text => { inp.value = text; inp.dispatchEvent(new Event('input')); };
 
+  if (!mic || !inp) return;
+
   mic.onclick = async () => {
     if (recorder) { recorder.stop(); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      mic.textContent = '🚫';
+      mic.title = 'Audio recording is not supported in this browser';
+      return;
+    }
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
     catch { mic.textContent = '🚫'; mic.title = 'Allow the microphone in your browser'; return; }

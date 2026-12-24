@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111017">
+  <meta name="description" content="Orbit — a thoughtful space for questions, ideas and code.">
   <title>Orbit</title>
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,9 +17,9 @@
 </head>
 <body>
 
-<canvas id="stars"></canvas>
+<canvas id="stars" aria-hidden="true"></canvas>
 
-<div id="loginScreen" class="screen">
+<section id="loginScreen" class="screen" aria-label="Sign in to Orbit">
   <div class="login-card">
     <div class="brand">
       <svg class="orbit-logo" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -38,7 +40,7 @@
         </g>
       </svg>
       <h1>Orbit</h1>
-      <p>Your personal AI, ready when you are</p>
+      <p>A thoughtful space for questions, ideas and code.</p>
     </div>
 
     <button class="google-btn" id="googleBtn">
@@ -53,15 +55,15 @@
 
     <p class="login-note">Your chats are saved securely and linked to your Google account.</p>
   </div>
-</div>
+</section>
 
 <div id="appScreen" class="screen">
 
-  <div id="sidebarBackdrop"></div>
+  <div id="sidebarBackdrop" aria-hidden="true"></div>
 
   <div id="sidebarWrap">
-    <aside id="sidebar">
-      <div class="sb-header">
+    <aside id="sidebar" aria-label="Orbit sidebar">
+      <header class="sb-header">
         <svg class="orbit-logo-sm" viewBox="0 0 30 30" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="g3" x1="0" y1="0" x2="1" y2="1">
@@ -80,7 +82,7 @@
             <path d="M15 18l-6-6 6-6"/>
           </svg>
         </button>
-      </div>
+      </header>
 
       <div class="sb-actions">
         <button id="newChatBtn">
@@ -91,11 +93,11 @@
         </button>
       </div>
 
-      <div id="sessionsList">
+      <nav id="sessionsList" aria-label="Chat history">
         <div class="sb-label">Chats</div>
-      </div>
+      </nav>
 
-      <div class="sb-footer">
+      <footer class="sb-footer">
         <div class="user-row">
           <img id="userAvatar" src="" alt="avatar">
           <div class="user-info">
@@ -108,12 +110,12 @@
             </svg>
           </button>
         </div>
-      </div>
+      </footer>
     </aside>
   </div>
 
   <main id="mainArea">
-    <div id="chatHeader">
+    <header id="chatHeader">
       <button id="sidebarToggleBtn" title="Toggle sidebar" aria-label="Toggle sidebar">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
           <path d="M3 6h18M3 12h18M3 18h18"/>
@@ -127,9 +129,9 @@
           <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/>
         </svg>
       </button>
-    </div>
+    </header>
 
-    <div id="messagesArea">
+    <section id="messagesArea" aria-label="Conversation">
       <div id="emptyState">
         <svg width="52" height="52" viewBox="0 0 80 80" fill="none">
           <circle cx="40" cy="40" r="28" stroke="#7857ff" stroke-width="1.5" fill="none" opacity="0.35"/>
@@ -137,12 +139,12 @@
         </svg>
         <p>Ask Orbit anything to get started</p>
       </div>
-      <div id="msgList">
+      <div id="msgList" role="log" aria-live="polite" aria-relevant="additions">
         <div id="msgInner"></div>
       </div>
-    </div>
+    </section>
 
-    <div id="inputArea">
+    <footer id="inputArea">
       <div class="input-wrap">
         <textarea id="msgInput" placeholder="Message Orbit…" rows="1" aria-label="Message input"></textarea>
         <button type="button" id="micBtn" title="Speak" aria-label="Speak">🎤</button>
@@ -164,15 +166,15 @@
           </svg>
         </button>
       </div>
-    </div>
+    </footer>
   </main>
 </div>
 
 <div class="overlay" id="renameOverlay">
-  <div class="modal" role="dialog" aria-labelledby="renameTitle">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="renameTitle" tabindex="-1">
     <h3 id="renameTitle">Rename Chat</h3>
     <p>Give this conversation a new name.</p>
-    <input class="modal-input" id="renameInput" type="text" placeholder="Chat name…" maxlength="60">
+    <input class="modal-input" id="renameInput" type="text" placeholder="Chat name…" maxlength="60" aria-label="Chat name">
     <div class="modal-actions">
       <button class="btn-ghost" id="renameCancelBtn">Cancel</button>
       <button class="btn-primary" id="renameSaveBtn">Save</button>
@@ -181,7 +183,7 @@
 </div>
 
 <div class="overlay" id="deleteOverlay">
-  <div class="modal" role="dialog" aria-labelledby="deleteTitle">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteTitle" tabindex="-1">
     <h3 id="deleteTitle">Delete Chat</h3>
     <p>This will permanently delete this conversation and all its messages. This can't be undone.</p>
     <div class="modal-actions">
