@@ -461,6 +461,13 @@ async function send() {
     showTyping();
 
     let reply = '';
+    // No text after 6 seconds: say which model is waking up
+    const wakeName = `Orbit SpaceStar ${selectedModel}`;
+    const wakeTimer = setTimeout(() => {
+      const dots = document.querySelector('#typing .typing');
+      if (dots && sid === activeSid) dots.insertAdjacentHTML('afterend', `<div>${wakeName} is waking up...</div>`);
+    }, 6000);
+
     try {
       const ctrl = new AbortController();
       const t    = null; // no time limit
@@ -512,6 +519,8 @@ async function send() {
         ? '⚠️ Orbit is taking a while to wake up. Please try again in a moment.'
         : `⚠️ Could not reach the Orbit server: ${err.message}`;
     }
+
+    clearTimeout(wakeTimer);
 
     // Remove the streaming bubble, then persist the full reply to Firestore
     hideTyping();
